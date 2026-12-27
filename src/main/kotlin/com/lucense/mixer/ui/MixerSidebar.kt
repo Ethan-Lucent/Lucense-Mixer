@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -79,18 +80,30 @@ fun MixerSidebar(
     state: MixerUiState,
     palette: MixerPalette,
     compact: Boolean,
+    glassEnabled: Boolean = false,
+    glassSeeThrough: Float = 0.5f,
     onSelectPage: (AppPage) -> Unit,
     onImportTracks: () -> Unit,
     onSelectTrack: (String) -> Unit
 ) {
     val totalClips = state.tracks.sumOf { it.clips.size }
-
-    Row(
-        modifier = Modifier
+    val paneShape = RoundedCornerShape(14.dp)
+    val containerMod = if (glassEnabled) {
+        val tintAlpha = glassPaneAlpha(glassSeeThrough, 0.54f)
+        Modifier
             .width(if (compact) 62.dp else 212.dp)
             .fillMaxHeight()
-            .background(palette.surface)
-    ) {
+            .clip(paneShape)
+            .background(palette.sidebar.copy(alpha = tintAlpha))
+            .border(1.dp, glassEdgeBrush(palette.isLight), paneShape)
+    } else {
+        Modifier
+            .width(if (compact) 62.dp else 212.dp)
+            .fillMaxHeight()
+            .background(palette.sidebar)
+    }
+
+    Row(modifier = containerMod) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -207,8 +220,10 @@ fun MixerSidebar(
             )
         }
 
-        // Right hairline divider
-        Box(Modifier.width(1.dp).fillMaxHeight().background(palette.line))
+        // Right hairline divider (hidden when floating as a rounded glass pane)
+        if (!glassEnabled) {
+            Box(Modifier.width(1.dp).fillMaxHeight().background(palette.line))
+        }
     }
 }
 

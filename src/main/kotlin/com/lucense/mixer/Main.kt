@@ -6,23 +6,31 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -42,23 +50,41 @@ import androidx.compose.ui.window.rememberWindowState
 import com.lucense.mixer.audio.AppPage
 import com.lucense.mixer.audio.MixerEngine
 import com.lucense.mixer.audio.TimelineTool
+import com.lucense.mixer.ui.AppearanceConfig
 import com.lucense.mixer.ui.BottomTransportBar
 import com.lucense.mixer.ui.ExportPage
 import com.lucense.mixer.ui.HomePage
 import com.lucense.mixer.ui.LucenseMixerTheme
-import com.lucense.mixer.ui.MIXER_THEMES
 import com.lucense.mixer.ui.MasterPage
+import com.lucense.mixer.ui.MixerBackdropStyle
 import com.lucense.mixer.ui.MixerConsole
 import com.lucense.mixer.ui.MixerSidebar
+import com.lucense.mixer.ui.MixerWindowBackdrop
 import com.lucense.mixer.ui.SettingsPage
 import com.lucense.mixer.ui.SfxBrowserPage
+import com.lucense.mixer.ui.UpdateNoticeHost
 import com.lucense.mixer.ui.VoiceTimelineWorkspace
+import com.lucense.mixer.ui.formatHexColor
+import com.lucense.mixer.ui.glassEdgeBrush
+import com.lucense.mixer.ui.glassPaneAlpha
+import com.lucense.mixer.ui.loadWallpaperBitmap
+import com.lucense.mixer.ui.parseHexColor
+import com.lucense.mixer.ui.resolveTheme
+import com.lucense.mixer.update.UpdateController
+import com.lucense.mixer.update.UpdateNotice
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
+import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.datatransfer.DataFlavor
 import java.awt.dnd.DnDConstants
 import java.awt.dnd.DropTarget
 import java.awt.dnd.DropTargetDropEvent
 import java.io.File
+import java.net.URI
 import java.util.prefs.Preferences
 import javax.imageio.ImageIO
 import javax.swing.JFileChooser
@@ -73,20 +99,90 @@ private fun loadAppIcon(): Painter? = runCatching {
 }.getOrNull()
 
 fun main() = application {
-    val version = System.getProperty("lucense.mixer.version") ?: "0.3.0-alpha.1"
+    val version = System.getProperty("lucense.mixer.version") ?: "0.4.0-alpha.1"
     val prefs = remember { Preferences.userNodeForPackage(MixerEngine::class.java) }
-    val savedThemeId = remember { prefs.get("theme", "ember") }
     val savedProMode = remember { prefs.getBoolean("proMode", false) }
-    var palette by remember { mutableStateOf(MIXER_THEMES.firstOrNull { it.id == savedThemeId } ?: MIXER_THEMES.first()) }
+    var autoUpdateCheck by remember { mutableStateOf(prefs.getBoolean("autoUpdateCheck", true)) }
+    var appearance by remember {
+        mutableStateOf(
+            AppearanceConfig(
+                themeId = prefs.get("theme", "ember"),
+                customAccent = parseHexColor(prefs.get("customAccent", null)) ?: Color(0xFFC87DFF),
+                customLight = prefs.getBoolean("customLight", false),
+                uiScale = prefs.getFloat("uiScale", 1.0f).coerceIn(0.85f, 1.35f),
+                glassEnabled = prefs.getBoolean("glassEnabled", false),
+                glassSeeThrough = prefs.getFloat("glassSeeThrough", 0.5f).coerceIn(0f, 1f),
+                glassColourful = prefs.getBoolean("glassColourful", false),
+                backdropStyle = MixerBackdropStyle.fromName(prefs.get("backdropStyle", "NONE")),
+                backdropColorOverride = parseHexColor(prefs.get("backdropColorOverride", null)),
+                wallpaperPath = prefs.get("wallpaperPath", null)?.takeIf { it.isNotBlank() },
+                wallpaperDim = prefs.getFloat("wallpaperDim", 0.55f).coerceIn(0f, 0.9f)
+            )
+        )
+    }
+    var palette by remember {
+        mutableStateOf(resolveTheme(appearance.themeId, appearance.customAccent, appearance.customLight))
+    }
+    var wallpaperBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(appearance.wallpaperPath) {
+        wallpaperBitmap = withContext(Dispatchers.IO) {
+            loadWallpaperBitmap(appearance.wallpaperPath)
+        }
+    }
+
+    fun persistAppearance(next: AppearanceConfig) {
+        appearance = next
+        palette = resolveTheme(next.themeId, next.customAccent, next.customLight)
+        prefs.put("theme", next.themeId)
+        prefs.put("customAccent", formatHexColor(next.customAccent))
+        prefs.putBoolean("customLight", next.customLight)
+        prefs.putFloat("uiScale", next.uiScale)
+        prefs.putBoolean("glassEnabled", next.glassEnabled)
+        prefs.putFloat("glassSeeThrough", next.glassSeeThrough)
+        prefs.putBoolean("glassColourful", next.glassColourful)
+        prefs.put("backdropStyle", next.backdropStyle.name)
+        val overrideHex = next.backdropColorOverride?.let(::formatHexColor) ?: ""
+        if (overrideHex.isEmpty()) prefs.remove("backdropColorOverride") else prefs.put("backdropColorOverride", overrideHex)
+        val wp = next.wallpaperPath.orEmpty()
+        if (wp.isEmpty()) prefs.remove("wallpaperPath") else prefs.put("wallpaperPath", wp)
+        prefs.putFloat("wallpaperDim", next.wallpaperDim)
+    }
     val engine = remember {
         MixerEngine().apply {
             if (savedProMode) setProMode(true)
         }
     }
+    val updateScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
+    val updater = remember {
+        UpdateController(
+            scope = updateScope,
+            currentVersion = version,
+            exitApp = ::exitApplication
+        )
+    }
+    val updateNotice = remember {
+        UpdateNotice(
+            updater = updater,
+            settingOn = { autoUpdateCheck },
+            skippedVersion = { prefs.get("skippedUpdateVersion", "") },
+            saveSkipped = { v -> prefs.put("skippedUpdateVersion", v) }
+        )
+    }
     val appIcon = remember { loadAppIcon() }
 
+    LaunchedEffect(Unit) {
+        val resultMsg = updater.startup()
+        if (resultMsg != null) {
+            updateNotice.showResult(resultMsg, updater.lastResultOk == true)
+        }
+        updateNotice.launchLookup()
+    }
+
     DisposableEffect(Unit) {
-        onDispose { engine.close() }
+        onDispose {
+            updateScope.cancel()
+            engine.close()
+        }
     }
 
     val winState = rememberWindowState(width = 1380.dp, height = 840.dp)
@@ -158,40 +254,73 @@ fun main() = application {
         var windowWidthDp by remember { mutableStateOf(1380.dp) }
         val compact = windowWidthDp < 1100.dp
 
-        LucenseMixerTheme(palette) {
-            Column(
+        LucenseMixerTheme(palette, uiScale = appearance.uiScale) {
+            val glassOn = appearance.glassEnabled
+            val paneGap = if (glassOn) 8.dp else 0.dp
+            val contentShape = RoundedCornerShape(14.dp)
+
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(palette.bg)
                     .onSizeChanged { windowWidthDp = with(density) { it.width.toDp() } }
             ) {
-                // Main Lucense Desktop Shell: left NavigationRail + glowing content pane
-                Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    MixerSidebar(
-                        state = state,
-                        palette = palette,
-                        compact = compact,
-                        onSelectPage = engine::setPage,
-                        onImportTracks = { pickAudioFiles { engine.addAudioFiles(it) } },
-                        onSelectTrack = engine::selectTrack
-                    )
+                MixerWindowBackdrop(
+                    palette = palette,
+                    appearance = appearance,
+                    wallpaper = wallpaperBitmap,
+                    modifier = Modifier.matchParentSize()
+                )
 
-                    val glowColor = palette.accent.copy(alpha = if (palette.isLight) 0.06f else 0.11f)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .background(palette.bg)
-                            .drawWithCache {
-                                val radius = maxOf(size.width * 0.65f, 360.dp.toPx())
-                                val brush = Brush.radialGradient(
-                                    colors = listOf(glowColor, Color.Transparent),
-                                    center = Offset(size.width * 0.22f, 0f),
-                                    radius = radius
-                                )
-                                onDrawBehind { drawRect(brush) }
-                            }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paneGap),
+                    verticalArrangement = Arrangement.spacedBy(paneGap)
+                ) {
+                    // Main Lucense Desktop Shell: left NavigationRail + workspace pane
+                    Row(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(paneGap)
                     ) {
+                        MixerSidebar(
+                            state = state,
+                            palette = palette,
+                            compact = compact,
+                            glassEnabled = glassOn,
+                            glassSeeThrough = appearance.glassSeeThrough,
+                            onSelectPage = engine::setPage,
+                            onImportTracks = { pickAudioFiles { engine.addAudioFiles(it) } },
+                            onSelectTrack = engine::selectTrack
+                        )
+
+                        val contentMod = if (glassOn) {
+                            val tintAlpha = glassPaneAlpha(appearance.glassSeeThrough, 0.52f)
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(contentShape)
+                                .background(palette.surface.copy(alpha = tintAlpha))
+                                .drawBehind {
+                                    val sheenH = minOf(size.height * 0.22f, 120.dp.toPx())
+                                    if (sheenH > 0f) {
+                                        drawRect(
+                                            Brush.verticalGradient(
+                                                0f to Color.White.copy(alpha = if (palette.isLight) 0.12f else 0.05f),
+                                                1f to Color.Transparent,
+                                                endY = sheenH
+                                            ),
+                                            size = Size(size.width, sheenH)
+                                        )
+                                    }
+                                }
+                                .border(1.dp, glassEdgeBrush(palette.isLight), contentShape)
+                        } else {
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        }
+
+                        Box(modifier = contentMod) {
                         AnimatedContent(
                             targetState = state.activePage,
                             transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(110)) },
@@ -297,6 +426,24 @@ fun main() = application {
                                     state = state,
                                     palette = palette,
                                     version = version,
+                                    updater = updater,
+                                    autoUpdateCheck = autoUpdateCheck,
+                                    onToggleAutoUpdate = { enabled ->
+                                        autoUpdateCheck = enabled
+                                        prefs.putBoolean("autoUpdateCheck", enabled)
+                                    },
+                                    onOpenUrl = ::openBrowserUrl,
+                                    appearance = appearance,
+                                    wallpaperFileName = appearance.wallpaperPath?.let { File(it).name },
+                                    onUpdateAppearance = ::persistAppearance,
+                                    onChooseWallpaper = {
+                                        pickImageFile { file ->
+                                            persistAppearance(appearance.copy(wallpaperPath = file.absolutePath))
+                                        }
+                                    },
+                                    onClearWallpaper = {
+                                        persistAppearance(appearance.copy(wallpaperPath = null))
+                                    },
                                     onToggleProMode = { enabled ->
                                         engine.setProMode(enabled)
                                         prefs.putBoolean("proMode", enabled)
@@ -304,34 +451,53 @@ fun main() = application {
                                     onToggleSnap = engine::toggleSnap,
                                     onToggleLoop = engine::toggleLoop,
                                     onSelectTheme = { next ->
-                                        palette = next
-                                        prefs.put("theme", next.id)
+                                        persistAppearance(appearance.copy(themeId = next.id))
                                     },
                                     onOpenProject = { pickOpenProject { engine.loadProject(it) } },
                                     onSaveProject = { pickSaveProject(state.projectName) { engine.saveProject(it) } }
                                 )
                             }
                         }
+
+                        // Floating delta update notice card (mirrors Lucense Desktop)
+                        UpdateNoticeHost(
+                            updater = updater,
+                            notice = updateNotice,
+                            palette = palette,
+                            onOpenUrl = ::openBrowserUrl,
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                        )
                     }
                 }
 
-                // Fixed Lucense-style bottom playback & transport bar
-                BottomTransportBar(
-                    state = state,
-                    palette = palette,
-                    onTogglePlay = engine::togglePlay,
-                    onReturnToZero = engine::returnToZero,
-                    onToggleLoop = engine::toggleLoop,
-                    onSeekFraction = engine::seekFraction,
-                    onToggleBypass = engine::toggleMasterBypass,
-                    onUndo = engine::undo,
-                    onRedo = engine::redo,
-                    onOpenProject = { pickOpenProject { engine.loadProject(it) } },
-                    onSaveProject = { pickSaveProject(state.projectName) { engine.saveProject(it) } },
-                    onOpenExport = { engine.setPage(AppPage.EXPORT) },
-                    onOpenSettings = { engine.setPage(AppPage.SETTINGS) }
-                )
+                    // Fixed Lucense-style bottom playback & transport bar
+                    BottomTransportBar(
+                        state = state,
+                        palette = palette,
+                        glassEnabled = glassOn,
+                        glassSeeThrough = appearance.glassSeeThrough,
+                        onTogglePlay = engine::togglePlay,
+                        onReturnToZero = engine::returnToZero,
+                        onToggleLoop = engine::toggleLoop,
+                        onSeekFraction = engine::seekFraction,
+                        onToggleBypass = engine::toggleMasterBypass,
+                        onUndo = engine::undo,
+                        onRedo = engine::redo,
+                        onOpenProject = { pickOpenProject { engine.loadProject(it) } },
+                        onSaveProject = { pickSaveProject(state.projectName) { engine.saveProject(it) } },
+                        onOpenExport = { engine.setPage(AppPage.EXPORT) },
+                        onOpenSettings = { engine.setPage(AppPage.SETTINGS) }
+                    )
+                }
             }
+        }
+    }
+}
+
+private fun openBrowserUrl(url: String) {
+    runCatching {
+        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+            Desktop.getDesktop().browse(URI(url))
         }
     }
 }
@@ -369,5 +535,15 @@ private fun pickSaveProject(defaultName: String, onPicked: (File) -> Unit) {
         val chosen = chooser.selectedFile ?: return
         val file = if (chosen.extension.equals("lmix", ignoreCase = true)) chosen else File("${chosen.absolutePath}.lmix")
         onPicked(file)
+    }
+}
+
+private fun pickImageFile(onPicked: (File) -> Unit) {
+    val chooser = JFileChooser().apply {
+        dialogTitle = "Choose Wallpaper Image"
+        fileFilter = FileNameExtensionFilter("Images (PNG, JPG, WebP, BMP)", "png", "jpg", "jpeg", "webp", "bmp")
+    }
+    if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+        chooser.selectedFile?.takeIf { it.isFile }?.let(onPicked)
     }
 }

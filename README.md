@@ -13,6 +13,10 @@
 
 ---
 
+## What's New in `v0.4.0-alpha.1`
+- **Full Lucense Appearance & Theme Suite** — All **20 authentic Lucense dark/light theme families (40 presets, Ember default)** with paired split swatches, **Dark / Light** toggle, live **Custom HSV colour editor** (with `#RRGGBB` hex input & contrast readout), **Interface size** scaling (`90%–130%`), **Liquid Glass** floating frosted panes (with *See-through %* and *Colourful glow*), animated **Backdrops** (*Stars*, *Aurora*, *Fireflies*, *Snow*), and custom **Wallpaper** with dim control.
+- **Built-in Delta Auto-Updater** — Mirrors Lucense Desktop's in-app updater: checks GitHub Releases at startup (toggleable in **Settings → About → Updates**), downloads only the changed files via HTTP Range requests, verifies CRC-32 & SHA-256 checksums, stages atomically with automatic backup & rollback, and restarts straight into the new version (with `pkexec` on Linux or UAC on Windows only when installed to a system folder).
+
 ## What's New in `v0.3.0-alpha.1`
 - **Lucense-Style Sidebar & Bottom Transport Bar** — Mirrors Lucense Desktop's left navigation rail (`Home`, `Voice & Cuts`, `Sound FX`, `Mixer`, `Master`, `Export`, **"Your tracks"** quick list, and `Settings` footer; auto-collapses to compact icons below `1100px`) with a fixed bottom playback bar, subtle radial accent glow, and smooth page transitions.
 - **Easy Mode by Default + Professional Mode Toggle in Settings** — Out of the box, Lucense Mixer stays uncluttered with plain-English macro sliders (*Warmth*, *Clarity*, *Punch*, *Space*, *Loudness*, *Brightness*, *Warmth & Polish*), big preset cards, and 1-click *Fix My Mix*, *Auto-Balance*, *Auto-Master*, *Voice Cleanup*, and *Duck Music Under Voice*. Flip **Professional Mode** ON in **Settings → General** (persisted) to unlock full parametric EQ bands, Noise Gate dB, De-Esser %, HPF Hz, compressor GR, Stereo Imager / Mono Bass `<120 Hz`, Brickwall Limiter Drive & True-Peak Ceiling, live BS.1770-4 LUFS & 48-band FFT spectrum, track locks, markers, and ripple delete.

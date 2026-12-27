@@ -36,8 +36,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
@@ -55,6 +58,8 @@ import com.lucense.mixer.audio.formatTime
 fun BottomTransportBar(
     state: MixerUiState,
     palette: MixerPalette,
+    glassEnabled: Boolean = false,
+    glassSeeThrough: Float = 0.5f,
     onTogglePlay: () -> Unit,
     onReturnToZero: () -> Unit,
     onToggleLoop: () -> Unit,
@@ -70,14 +75,39 @@ fun BottomTransportBar(
     val curSec = if (state.sampleRate > 0) state.positionFrames.toDouble() / state.sampleRate else 0.0
     val totSec = if (state.sampleRate > 0) state.totalFrames.toDouble() / state.sampleRate else 0.0
     val fraction = if (state.totalFrames > 0) (state.positionFrames.toFloat() / state.totalFrames).coerceIn(0f, 1f) else 0f
-
-    Column(
-        modifier = Modifier
+    val paneShape = RoundedCornerShape(14.dp)
+    val barMod = if (glassEnabled) {
+        val tintAlpha = glassPaneAlpha(glassSeeThrough, 0.58f)
+        Modifier
+            .fillMaxWidth()
+            .height(68.dp)
+            .clip(paneShape)
+            .background(palette.surface.copy(alpha = tintAlpha))
+            .drawBehind {
+                val sheenH = size.height * 0.34f
+                if (sheenH > 0f) {
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to Color.White.copy(alpha = if (palette.isLight) 0.14f else 0.06f),
+                            1f to Color.Transparent,
+                            endY = sheenH
+                        ),
+                        size = Size(size.width, sheenH)
+                    )
+                }
+            }
+            .border(1.dp, glassEdgeBrush(palette.isLight), paneShape)
+    } else {
+        Modifier
             .fillMaxWidth()
             .height(68.dp)
             .background(palette.surface)
-    ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
+    }
+
+    Column(modifier = barMod) {
+        if (!glassEnabled) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
+        }
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
