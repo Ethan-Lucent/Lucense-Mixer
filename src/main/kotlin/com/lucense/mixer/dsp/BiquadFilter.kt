@@ -57,6 +57,19 @@ class BiquadFilter {
         a2 = (1.0 - alpha) / a0
     }
 
+    fun setBandPass(sampleRate: Double, freqHz: Double, q: Double = 1.0) {
+        val f = freqHz.coerceIn(15.0, sampleRate * 0.45)
+        val w0 = 2.0 * PI * f / sampleRate
+        val cosW0 = cos(w0)
+        val alpha = sin(w0) / (2.0 * q.coerceAtLeast(0.1))
+        val a0 = 1.0 + alpha
+        b0 = alpha / a0
+        b1 = 0.0
+        b2 = -alpha / a0
+        a1 = (-2.0 * cosW0) / a0
+        a2 = (1.0 - alpha) / a0
+    }
+
     fun setLowShelf(sampleRate: Double, freqHz: Double, gainDb: Double, slope: Double = 0.85) {
         if (abs(gainDb) < 0.01) {
             setBypass()

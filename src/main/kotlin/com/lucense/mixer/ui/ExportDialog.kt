@@ -208,7 +208,8 @@ fun ExportDialog(
                                             outputFile = outFile,
                                             format = format,
                                             exportSampleRate = sampleRate,
-                                            normalizeToTarget = normalize
+                                            normalizeToTarget = normalize,
+                                            clipSources = state.clipSources
                                         ) { p, msg ->
                                             progress = p
                                             stage = msg

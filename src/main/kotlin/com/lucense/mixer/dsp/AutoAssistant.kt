@@ -36,6 +36,8 @@ object AutoAssistant {
             TrackRole.DRUMS to -1.2f,
             TrackRole.BASS to -2.4f,
             TrackRole.BEAT to -0.8f,
+            TrackRole.SFX to -4.0f,
+            TrackRole.NOISE to -14.0f,
             TrackRole.GUITAR to -4.2f,
             TrackRole.KEYS to -4.8f,
             TrackRole.OTHER to -5.0f
@@ -51,13 +53,14 @@ object AutoAssistant {
             val desired = anchorLufs + (targetOffsets[t.role] ?: -3.5f)
             val gainDb = (desired - measured).coerceIn(-18f, 6f)
             val pan = when (t.role) {
-                TrackRole.VOCALS, TrackRole.BASS, TrackRole.DRUMS, TrackRole.BEAT -> 0f
+                TrackRole.VOCALS, TrackRole.BASS, TrackRole.DRUMS, TrackRole.BEAT, TrackRole.SFX, TrackRole.NOISE -> 0f
                 TrackRole.GUITAR -> if (guitarCount++ % 2 == 0) -0.22f else 0.22f
                 TrackRole.KEYS -> if (keysCount++ % 2 == 0) 0.18f else -0.18f
                 TrackRole.OTHER -> 0f
             }
             val preset = when (t.role) {
                 TrackRole.VOCALS -> CHANNEL_PRESETS.first { it.name == "Vocal Presence" }
+                TrackRole.NOISE -> CHANNEL_PRESETS.first { it.name == "Ambient Bed" }
                 TrackRole.DRUMS -> CHANNEL_PRESETS.first { it.name == "Punchy Drums" }
                 TrackRole.BASS -> CHANNEL_PRESETS.first { it.name == "Tight Bass" }
                 TrackRole.KEYS -> CHANNEL_PRESETS.first { it.name == "Warm Keys" }

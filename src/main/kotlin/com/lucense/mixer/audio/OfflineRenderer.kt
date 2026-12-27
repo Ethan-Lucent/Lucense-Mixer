@@ -17,18 +17,19 @@ data class RenderResult(
 )
 
 /**
- * Faster-than-real-time renderer sharing the exact same ChannelDsp -> StereoReverb -> MasterDsp
- * chain as live playback. Supports optional 2-pass target LUFS normalization.
+ * Faster-than-real-time renderer sharing the exact same TimelineEditor -> ChannelDsp ->
+ * StereoReverb -> MasterDsp chain as live playback. Supports optional 2-pass target LUFS normalization.
  */
 object OfflineRenderer {
 
-    /** Renders the pre-master summed mix (used by Auto-Master analysis). */
+    /** Renders the pre-master summed mix (used by Auto-Master & Auto-Ducking analysis). */
     fun renderPreMaster(
         tracks: List<MixerTrack>,
         sampleRate: Int,
-        maxFrames: Int = Int.MAX_VALUE
+        maxFrames: Int = Int.MAX_VALUE,
+        clipSources: Map<String, ClipSource> = emptyMap()
     ): Pair<FloatArray, FloatArray> {
-        val total = minOf(tracks.maxOfOrNull { it.frames } ?: 0, maxFrames)
+        val total = minOf(TimelineEditor.computeTotalFrames(tracks), maxFrames)
         if (total <= 0) return FloatArray(0) to FloatArray(0)
         val outL = FloatArray(total)
         val outR = FloatArray(total)
@@ -50,17 +51,7 @@ object OfflineRenderer {
             for (ti in tracks.indices) {
                 val t = tracks[ti]
                 val audible = if (anySolo) t.settings.solo else true
-                val offsetFrames = (t.settings.offsetMs * sampleRate / 1000L).toInt()
-                for (i in 0 until n) {
-                    val src = pos + i - offsetFrames
-                    if (src in 0 until t.frames) {
-                        chL[i] = t.left[src]
-                        chR[i] = t.right[src]
-                    } else {
-                        chL[i] = 0f
-                        chR[i] = 0f
-                    }
-                }
+                TimelineEditor.renderTrackBlock(t, clipSources, pos, n, sampleRate, chL, chR)
                 dsps[ti].processBlock(chL, chR, n, t.settings, audible, revL, revR)
                 for (i in 0 until n) {
                     outL[pos + i] += chL[i]
@@ -86,14 +77,15 @@ object OfflineRenderer {
         format: ExportFormat,
         exportSampleRate: Int,
         normalizeToTarget: Boolean,
+        clipSources: Map<String, ClipSource> = emptyMap(),
         onProgress: (Float, String) -> Unit = { _, _ -> }
     ): RenderResult {
         val baseRate = tracks.firstOrNull()?.sampleRate ?: 44_100
-        val total = tracks.maxOfOrNull { it.frames } ?: 0
+        val total = TimelineEditor.computeTotalFrames(tracks)
         require(total > 0) { "Add at least one track before exporting." }
 
-        onProgress(0.05f, "Summing tracks & applying channel strip…")
-        val (preL, preR) = renderPreMaster(tracks, baseRate)
+        onProgress(0.05f, "Summing timeline clips & applying voice/channel DSP…")
+        val (preL, preR) = renderPreMaster(tracks, baseRate, clipSources = clipSources)
 
         var activeMaster = masterSettings
         if (normalizeToTarget && masterSettings.enabled) {

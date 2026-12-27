@@ -1,30 +1,37 @@
 <div align="center">
   <img src="docs/logo.png" alt="Lucense Mixer logo" width="96" height="96">
   <h1>Lucense Mixer</h1>
-  <p><strong>Effortless open-source Mix &amp; Master studio for Windows and Linux.</strong><br>
-  Drop in your tracks or Lucense AI stems, click <em>Auto-Balance</em> and <em>Auto-Master</em>, tweak with musical one-knob controls, and export broadcast-ready masters in seconds.</p>
+  <p><strong>Premiere-style Voice &amp; FX Timeline + Effortless Mix &amp; Master Studio for Windows and Linux.</strong><br>
+  Cut voice takes with Razor, stitch 16 built-in SFX &amp; ambient noises, auto-duck music under speech, apply one-click <em>Auto-Balance</em> &amp; <em>Auto-Master</em>, and export broadcast-ready 24-bit masters.</p>
   <p>
     <a href="https://ethan-lucent.github.io/Lucense-Mixer/"><strong>Website &amp; Downloads</strong></a> ·
     <a href="https://github.com/Ethan-Lucent/Lucense-Mixer/releases"><strong>Pre-Releases</strong></a> ·
-    <a href="https://github.com/Ethan-Lucent/Lucense"><strong>Lucense Player</strong></a>
+    <a href="https://github.com/Ethan-Lucent/Lucense"><strong>Lucense Player</strong></a> ·
+    <a href="THIRD_PARTY_NOTICES.md"><strong>Credits</strong></a>
   </p>
 </div>
 
 ---
 
-## Why Lucense Mixer?
-Traditional DAWs bury basic mixing and mastering behind dozens of menus, tiny knobs, and paid plugins. **Lucense Mixer** strips that away into a single fast, zero-telemetry desktop window built with Kotlin and Compose Multiplatform (sharing the same philosophy and **Ember** aesthetic as [Lucense](https://github.com/Ethan-Lucent/Lucense)):
+## What's New in `v0.2.0-alpha.1`
+- **Premiere-Style Voice & FX Timeline** — Switch smoothly between **`Voice & Timeline`** and **`Mix & Master`** workspaces. Exact integer sample-frame editing with **Select (`V`)**, **Razor (`C`)**, **Split at Playhead (`Ctrl+K`)**, **Magnetic Snap (`S`)**, **Duplicate (`Ctrl+D`)**, **Ripple Delete (`Shift+Del`)**, **Named Markers (`M`)**, **Track Locks**, non-destructive edge trimming, fade-in/out handles, and **60-step Undo/Redo (`Ctrl+Z`/`Ctrl+Y`)**.
+- **Built-in Procedural SFX & Ambient Noise Bin (16 sounds)** — Preview and 1-click stitch directly at the playhead with zero downloads:
+  - *Transitions:* Cinematic Whoosh, Reverse Riser, Tape Stop, Glitch Zap, Sub Impact Boom, Broadcast Chime
+  - *Ambient & Noises:* Warm Vinyl Crackle, Soft Rain, Studio Room Tone, Lo-Fi Tape Hiss, Wind Ambience, Radio Static Burst
+  - *Voice & Utility:* Censor Beep (1 kHz), Camera Shutter, Pop Accent, Dramatic Heartbeat
+  - Plus drop any custom `.wav/.mp3/.flac/.ogg/.m4a` file into the Media Bin and reuse it anywhere on the timeline.
+- **Voice Cleanup & Character FX** — Smooth downward **Noise Gate**, dynamic split-band **De-Esser (6.8 kHz)**, and 7 character modes (**Clean**, **Broadcast**, **Radio / Walkie**, **Telephone**, **Megaphone**, **Lo-Fi Tape**, **Voice Echo**), plus *Podcast Voice*, *Radio Voice*, and *Ambient Bed* presets.
+- **Essential Sound Auto-Ducking** — Detects speech regions across `Vocals` lanes and writes smooth volume ducking keyframes onto music beds automatically (ported from [FilmCraft](https://github.com/storytold/filmcraft)).
+- **12 Authentic Lucense Themes** — *Ember* (default), *Ember Light*, *Black*, *Slate*, *Solarized*, *Nord*, *Catppuccin*, *Dracula*, *Tokyo Night*, *Rosé Pine*, *Gruvbox*, and *Everforest*.
+- **Voice & FX Demo Session** — Instant multi-clip narrated demo with stitched SFX, vinyl crackle, named markers, and a ducking-ready music bed (alongside the 4-stem Synthwave Mix demo).
 
+## Core Mixing & Mastering Engine
 - **Drag & drop multi-track console** — WAV (8/16/24/32-bit & float), MP3, FLAC, OGG, AIFF built in, plus M4A, AAC, Opus, and WebM via system `ffmpeg`.
-- **Built-in 4-Stem Demo Session** — Click *Load Demo Session* to try mixing & mastering right away without hunting for audio files.
-- **One-knob channel strip** — Clean-up HPF, 3-band musical EQ (`100 Hz` / `1.2 kHz` / `8 kHz`), soft-knee musical compressor with live GR readout, Mid/Side stereo width, reverb send, and 7 instant presets (*Vocal Presence*, *Punchy Drums*, *Tight Bass*, *Warm Keys*, *Air & Sparkle*, *Acoustic Clean*, *Flat*).
-- **One-click Auto-Balance & Auto-Master** — Role-aware fader balancing targeting clean headroom, plus an iterative BS.1770-4 loudness analyzer that tunes EQ, Glue, Warmth, and Limiter Drive to hit your target LUFS within `±0.5 LU`.
-- **Studio Master Rack** — 5 target presets (*Streaming `-14`*, *Club `-9`*, *Warm Analog `-12`*, *Podcast `-16`*, *Transparent*), 4-band EQ + Tilt, Glue Bus Compressor, Tape Warmth saturation, Stereo Imager with **Mono Bass (`<120 Hz`)**, and a **4 ms Lookahead Brickwall True-Peak Limiter**.
-- **Real-time metering** — ITU-R BS.1770-4 Momentary / Short-Term / Integrated LUFS, 4× oversampled True Peak (`dBTP`), stereo peak LED bars, and a 48-band logarithmic FFT spectrum analyzer.
-- **Instant A/B Bypass (`B`)** — Compare your raw unmastered mix against the mastered output with zero lag.
-- **2-Pass Offline Export** — Built-in **WAV 24-bit** and **WAV 16-bit** export (plus **FLAC** & **MP3 320 kbps** when `ffmpeg` is installed), complete with post-export LUFS & True Peak verification.
-- **Save & resume `.lmix` sessions** — Lightweight JSON project files preserving track roles, EQ, dynamics, sends, and master rack settings.
-- **5 Lucense themes** — *Ember* (default), *Black*, *Slate*, *Solarized*, and *Nord*.
+- **One-knob channel strip** — HPF, Noise Gate, De-Esser, Voice FX, 3-band musical EQ (`100 Hz` / `1.2 kHz` / `8 kHz`), soft-knee compressor with live GR readout, Mid/Side stereo width, reverb send, and 10 instant presets.
+- **One-click Auto-Balance & Auto-Master** — Role-aware fader balancing targeting clean headroom, plus an iterative BS.1770-4 loudness analyzer targeting Streaming (`-14`), Club (`-9`), Warm (`-12`), Podcast (`-16`), or Transparent masters.
+- **Real-time metering** — ITU-R BS.1770-4 Momentary / Short-Term / Integrated LUFS, 4× oversampled True Peak (`dBTP`), stereo peak LED bars, 48-band FFT spectrum, and instant **A/B Bypass (`B`)**.
+- **2-Pass Offline Export** — Built-in **WAV 24-bit** and **WAV 16-bit** (plus **FLAC** & **MP3 320 kbps** with `ffmpeg`), verified with post-export LUFS & True Peak measurement.
+- **`.lmix` v2 Session Files** — Saves multi-clip timelines, fades, automation curves, SFX preset references, markers, voice FX, and master rack settings (backwards-compatible with v1).
 
 ## Downloads
 Grab the latest Windows or Linux build from the [Releases page](https://github.com/Ethan-Lucent/Lucense-Mixer/releases) or [ethan-lucent.github.io/Lucense-Mixer](https://ethan-lucent.github.io/Lucense-Mixer/).
@@ -34,16 +41,26 @@ Grab the latest Windows or Linux build from the [Releases page](https://github.c
 | **Windows 10/11 (x64)** | `.msi` installer / portable `.zip` | Per-user install, no admin required |
 | **Linux (x64)** | `.deb` / `.rpm` / portable `.tar.gz` | Ubuntu, Debian, Fedora, Arch & more |
 
-> **Pre-release notice:** `v0.1.0-alpha.1` is the first public pre-release. Windows installers are not yet code-signed — if SmartScreen appears, choose *More info → Run anyway*. Every release publishes `SHA256SUMS-*`.
+> **Pre-release notice:** Windows installers are not yet code-signed — if SmartScreen appears, choose *More info → Run anyway*. Every release publishes `SHA256SUMS-*`.
 
 ## Keyboard Shortcuts
 | Key | Action |
 | --- | --- |
 | `Space` | Play / Pause |
-| `B` | Toggle A/B Master Bypass |
-| `L` | Toggle Loop |
-| `Home` | Return to Zero |
-| Double-click fader | Reset to `0.0 dB` |
+| `V` / `C` | Select Tool / Razor Tool |
+| `Ctrl+K` | Split Clip at Playhead |
+| `Ctrl+D` | Duplicate Selected Clip |
+| `Delete` / `Shift+Delete` | Delete / Ripple Delete Selected Clip |
+| `S` | Toggle Magnetic Snap |
+| `M` | Add Marker at Playhead |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo (`Ctrl+Shift+Z` also redoes) |
+| `B` / `L` / `Home` | A/B Bypass / Loop / Return to Zero |
+| `+` / `-` | Zoom Timeline In / Out |
+| `Ctrl+S` | Save `.lmix` Project |
+
+## Credits & Attribution
+- **[FilmCraft](https://github.com/storytold/filmcraft)** by the ArtCraft Team & contributors — Dual-licensed under MIT or Apache-2.0 (used here under the **MIT License**). `AutoDucking.kt` is ported from `crates/audio-dsp/src/ducking.rs`, and the Premiere-style timeline/workspace/ducking workflow draws inspiration from FilmCraft. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the full notice and license text.
+- **[Lucense](https://github.com/Ethan-Lucent/Lucense)** — MIT License. Color theme families and audio-first open-source philosophy.
 
 ## Build from Source
 Requires **JDK 17+** (JDK 21 recommended):
@@ -51,7 +68,7 @@ Requires **JDK 17+** (JDK 21 recommended):
 ```bash
 git clone https://github.com/Ethan-Lucent/Lucense-Mixer.git
 cd Lucense-Mixer
-./gradlew test          # Run DSP, Loudness, Auto-Master & Project IO tests
+./gradlew test          # Run DSP, Timeline, Auto-Ducking, SFX & Project IO tests
 ./gradlew run           # Launch Lucense Mixer from source
 ./gradlew createDistributable
 ```

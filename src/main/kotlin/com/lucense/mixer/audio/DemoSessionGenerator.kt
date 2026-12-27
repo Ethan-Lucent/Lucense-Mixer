@@ -2,6 +2,7 @@ package com.lucense.mixer.audio
 
 import com.lucense.mixer.dsp.ChannelSettings
 import com.lucense.mixer.dsp.TrackRole
+import com.lucense.mixer.dsp.VoiceFxMode
 import java.util.UUID
 import kotlin.math.PI
 import kotlin.math.exp
@@ -9,17 +10,24 @@ import kotlin.math.sin
 import kotlin.math.tanh
 import kotlin.random.Random
 
+data class VoiceDemoBundle(
+    val tracks: List<MixerTrack>,
+    val sources: Map<String, ClipSource>,
+    val markers: List<TimelineMarker>
+)
+
 /**
- * Generates an instant, musical 4-stem synthwave groove (112 BPM, 16 s loopable)
- * directly in memory so users can test mixing, EQ, compression, Auto-Balance, and
- * Auto-Master on first launch without hunting for stem files.
+ * Generates instant loopable demo sessions directly in memory:
+ *  - 4-stem synthwave music session (`generate`)
+ *  - Voice & FX Studio showcase with narrated formant phrases, music bed, stitched SFX,
+ *    vinyl crackle ambience, and named markers (`generateVoiceFxDemo`)
  */
 object DemoSessionGenerator {
 
     fun generate(sampleRate: Int = 44_100): List<MixerTrack> {
         val bpm = 112.0
         val beatSec = 60.0 / bpm
-        val beats = 16 // 4 bars (~8.57 s) — repeated twice = ~17.1 s
+        val beats = 16
         val totalBeats = beats * 2
         val totalFrames = (totalBeats * beatSec * sampleRate).toInt()
 
@@ -29,13 +37,12 @@ object DemoSessionGenerator {
         val leadL = FloatArray(totalFrames); val leadR = FloatArray(totalFrames)
 
         val rng = Random(42)
-        // Chord progression: Am - F - C - G (4 beats each)
         val roots = doubleArrayOf(55.0, 43.65, 65.41, 49.00)
         val chords = arrayOf(
-            doubleArrayOf(220.0, 261.63, 329.63), // Am
-            doubleArrayOf(174.61, 220.0, 261.63), // F
-            doubleArrayOf(261.63, 329.63, 392.0), // C
-            doubleArrayOf(196.0, 246.94, 293.66)  // G
+            doubleArrayOf(220.0, 261.63, 329.63),
+            doubleArrayOf(174.61, 220.0, 261.63),
+            doubleArrayOf(261.63, 329.63, 392.0),
+            doubleArrayOf(196.0, 246.94, 293.66)
         )
         val melodyFreqs = doubleArrayOf(
             440.0, 523.25, 659.25, 587.33, 523.25, 440.0, 392.0, 440.0,
@@ -58,7 +65,6 @@ object DemoSessionGenerator {
             val inBeat = beatPos - beatPos.toInt()
             val tInBeat = inBeat * beatSec
 
-            // --- DRUMS: punchy kick on 1-2-3-4, crisp snare on 2 & 4, off-beat hats ---
             val beatInt = beatPos.toInt()
             val kickFreq = 52.0 + 130.0 * exp(-tInBeat * 34.0)
             kickPhase += 2.0 * PI * kickFreq / sampleRate
@@ -78,7 +84,6 @@ object DemoSessionGenerator {
             drumsL[i] = kick + snare * 0.85f + hat * (1f - hatPan)
             drumsR[i] = kick + snare * 0.85f + hat * (1f + hatPan)
 
-            // --- BASS: warm pulsing eighth-note synth bass ---
             val bassFreq = roots[barIdx]
             bassPhase += bassFreq / sampleRate
             val bassFrac = bassPhase - bassPhase.toInt()
@@ -92,7 +97,6 @@ object DemoSessionGenerator {
             bassL[i] = bSample
             bassR[i] = bSample
 
-            // --- WARM PAD: lush detuned triad chords ---
             val chord = chords[barIdx]
             var pL = 0.0
             var pR = 0.0
@@ -111,7 +115,6 @@ object DemoSessionGenerator {
             padL[i] = (padLpL * 1.3).toFloat()
             padR[i] = (padLpR * 1.3).toFloat()
 
-            // --- LEAD SYNTH: bright melodic pluck (acts as focal topline) ---
             val stepIdx = (beatPos * 2.0).toInt() % melodyFreqs.size
             val lFreq = melodyFreqs[stepIdx]
             leadPhase += lFreq / sampleRate
@@ -125,9 +128,10 @@ object DemoSessionGenerator {
             leadR[i] = (lSig * (1.0 + lPan)).toFloat()
         }
 
-        fun makeTrack(name: String, role: TrackRole, l: FloatArray, r: FloatArray, gainDb: Float, pan: Float, rev: Float): MixerTrack =
-            MixerTrack(
-                id = UUID.randomUUID().toString(),
+        fun makeTrack(name: String, role: TrackRole, l: FloatArray, r: FloatArray, gainDb: Float, pan: Float, rev: Float): MixerTrack {
+            val id = UUID.randomUUID().toString()
+            return MixerTrack(
+                id = id,
                 name = name,
                 role = role,
                 filePath = null,
@@ -138,6 +142,7 @@ object DemoSessionGenerator {
                 sourceLabel = "Demo Synth",
                 settings = ChannelSettings(gainDb = gainDb, pan = pan, reverbSend = rev)
             )
+        }
 
         return listOf(
             makeTrack("Lead Synth (Vocal Slot)", TrackRole.VOCALS, leadL, leadR, gainDb = -1.5f, pan = 0f, rev = 0.28f),
@@ -145,5 +150,176 @@ object DemoSessionGenerator {
             makeTrack("Sub & Saw Bass", TrackRole.BASS, bassL, bassR, gainDb = -2.0f, pan = 0f, rev = 0f),
             makeTrack("Warm Pad Chords", TrackRole.KEYS, padL, padR, gainDb = -4.0f, pan = 0f, rev = 0.30f)
         )
+    }
+
+    /**
+     * Generates a 14-second Voice & FX Studio demo showcasing multi-clip dialogue lanes,
+     * stitched procedural SFX/ambience, named timeline markers, and ducking-ready music bed.
+     */
+    fun generateVoiceFxDemo(sampleRate: Int = 44_100): VoiceDemoBundle {
+        val totalFrames = (14.0 * sampleRate).toInt()
+        val rng = Random(2026)
+
+        // Synthesize natural-cadence formant voice phrases (2 takes so users see multi-clip cuts)
+        fun synthPhrase(durSec: Double, baseHz: Double, seed: Int): Pair<FloatArray, FloatArray> {
+            val n = (durSec * sampleRate).toInt()
+            val l = FloatArray(n)
+            val r = FloatArray(n)
+            val rLocal = Random(seed)
+            var phase = 0.0
+            var lp = 0.0
+            for (i in 0 until n) {
+                val t = i.toDouble() / sampleRate
+                // Syllabic cadence envelope with crisp micro-pauses
+                val syl = (0.5 + 0.5 * sin(2.0 * PI * 3.4 * t + seed * 0.4)).coerceIn(0.0, 1.0)
+                val edge = minOf(t / 0.04, (durSec - t) / 0.06, 1.0).coerceIn(0.0, 1.0)
+                val pitch = baseHz * (1.0 + 0.14 * sin(2.0 * PI * 1.15 * t) - 0.05 * (t / durSec))
+                phase += pitch / sampleRate
+                val glottal = sin(2.0 * PI * phase) * 0.55 +
+                    sin(4.0 * PI * phase) * 0.32 +
+                    sin(6.0 * PI * phase) * 0.18 +
+                    sin(10.0 * PI * phase) * 0.09
+                val breath = (rLocal.nextDouble() * 2.0 - 1.0) * 0.04
+                val raw = (glottal + breath) * (0.28 + 0.72 * syl * syl) * edge
+                lp = lp * 0.72 + raw * 0.28
+                val s = (tanh(lp * 1.35) * 0.72).toFloat()
+                l[i] = s
+                r[i] = s
+            }
+            return l to r
+        }
+
+        val (v1L, v1R) = synthPhrase(3.1, 148.0, 11)
+        val (v2L, v2R) = synthPhrase(3.6, 156.0, 29)
+        val (v3L, v3R) = synthPhrase(2.5, 142.0, 53)
+
+        val v1Src = ClipSource(UUID.randomUUID().toString(), "Voice Take 1 — Intro", null, null, sampleRate, v1L, v1R, AudioFileIo.buildWaveformPeaks(v1L, v1R), "Demo Voice")
+        val v2Src = ClipSource(UUID.randomUUID().toString(), "Voice Take 2 — Story", null, null, sampleRate, v2L, v2R, AudioFileIo.buildWaveformPeaks(v2L, v2R), "Demo Voice")
+        val v3Src = ClipSource(UUID.randomUUID().toString(), "Voice Take 3 — Outro", null, null, sampleRate, v3L, v3R, AudioFileIo.buildWaveformPeaks(v3L, v3R), "Demo Voice")
+
+        // Warm ambient chord bed (full 14s)
+        val bedL = FloatArray(totalFrames)
+        val bedR = FloatArray(totalFrames)
+        val chords = arrayOf(
+            doubleArrayOf(196.0, 246.94, 293.66),
+            doubleArrayOf(164.81, 207.65, 246.94),
+            doubleArrayOf(220.0, 261.63, 329.63),
+            doubleArrayOf(174.61, 220.0, 261.63)
+        )
+        var bLpL = 0.0; var bLpR = 0.0
+        for (i in 0 until totalFrames) {
+            val t = i.toDouble() / sampleRate
+            val ch = chords[(t / 3.5).toInt() % chords.size]
+            var sL = 0.0; var sR = 0.0
+            for (k in ch.indices) {
+                val f = ch[k]
+                sL += sin(2.0 * PI * (f * 0.998) * t + k) * 0.22
+                sR += sin(2.0 * PI * (f * 1.002) * t + k * 1.2) * 0.22
+            }
+            val pulse = 0.72 + 0.28 * sin(2.0 * PI * 0.5 * t)
+            bLpL = bLpL * 0.94 + sL * pulse * 0.06
+            bLpR = bLpR * 0.94 + sR * pulse * 0.06
+            val subtle = (rng.nextDouble() * 2.0 - 1.0) * 0.004
+            bedL[i] = (bLpL + subtle).toFloat()
+            bedR[i] = (bLpR + subtle).toFloat()
+        }
+        val bedSrc = ClipSource(UUID.randomUUID().toString(), "Warm Podcast Bed", null, null, sampleRate, bedL, bedR, AudioFileIo.buildWaveformPeaks(bedL, bedR), "Demo Music")
+
+        // Stitched procedural SFX & Noise
+        val whooshAudio = SfxLibrary.synthesize("whoosh", sampleRate, 1.3)
+        val whooshSrc = ClipSource(UUID.randomUUID().toString(), "Cinematic Whoosh", null, "whoosh", sampleRate, whooshAudio.left, whooshAudio.right, whooshAudio.waveformPeaks, whooshAudio.sourceLabel)
+        val chimeAudio = SfxLibrary.synthesize("chime", sampleRate, 1.2)
+        val chimeSrc = ClipSource(UUID.randomUUID().toString(), "Broadcast Chime", null, "chime", sampleRate, chimeAudio.left, chimeAudio.right, chimeAudio.waveformPeaks, chimeAudio.sourceLabel)
+        val vinylAudio = SfxLibrary.synthesize("vinyl_crackle", sampleRate, 12.0)
+        val vinylSrc = ClipSource(UUID.randomUUID().toString(), "Warm Vinyl Crackle", null, "vinyl_crackle", sampleRate, vinylAudio.left, vinylAudio.right, vinylAudio.waveformPeaks, vinylAudio.sourceLabel)
+
+        val voiceTrack = MixerTrack(
+            id = UUID.randomUUID().toString(),
+            name = "Voice Over",
+            role = TrackRole.VOCALS,
+            filePath = null,
+            sampleRate = sampleRate,
+            left = v1L,
+            right = v1R,
+            waveformPeaks = v1Src.waveformPeaks,
+            sourceLabel = "Demo Voice",
+            settings = ChannelSettings(
+                gainDb = 0f,
+                hpfHz = 85f,
+                eqLowDb = 1.0f,
+                eqMidDb = 1.5f,
+                eqHighDb = 2.5f,
+                compAmount = 0.55f,
+                reverbSend = 0.08f,
+                gateThresholdDb = -44f,
+                deEsserAmount = 0.45f,
+                voiceFx = VoiceFxMode.BROADCAST,
+                presetName = "Podcast Voice"
+            ),
+            clips = listOf(
+                TimelineClip(UUID.randomUUID().toString(), v1Src.id, "Intro Take", startFrame = (0.7 * sampleRate).toInt(), durationFrames = v1Src.frames, fadeInFrames = (0.04 * sampleRate).toInt(), fadeOutFrames = (0.08 * sampleRate).toInt(), colorHex = TrackRole.VOCALS.colorHex),
+                TimelineClip(UUID.randomUUID().toString(), v2Src.id, "Story Cut", startFrame = (5.0 * sampleRate).toInt(), durationFrames = v2Src.frames, fadeInFrames = (0.04 * sampleRate).toInt(), fadeOutFrames = (0.08 * sampleRate).toInt(), colorHex = TrackRole.VOCALS.colorHex),
+                TimelineClip(UUID.randomUUID().toString(), v3Src.id, "Outro Callout", startFrame = (10.1 * sampleRate).toInt(), durationFrames = v3Src.frames, fadeInFrames = (0.04 * sampleRate).toInt(), fadeOutFrames = (0.14 * sampleRate).toInt(), colorHex = TrackRole.VOCALS.colorHex)
+            )
+        )
+
+        val sfxTrack = MixerTrack(
+            id = UUID.randomUUID().toString(),
+            name = "SFX Transitions",
+            role = TrackRole.SFX,
+            filePath = null,
+            sampleRate = sampleRate,
+            left = whooshAudio.left,
+            right = whooshAudio.right,
+            waveformPeaks = whooshAudio.waveformPeaks,
+            sourceLabel = "Built-in SFX",
+            settings = ChannelSettings(gainDb = -5.5f, stereoWidth = 1.2f, reverbSend = 0.22f),
+            clips = listOf(
+                TimelineClip(UUID.randomUUID().toString(), chimeSrc.id, "Broadcast Chime", startFrame = (0.15 * sampleRate).toInt(), durationFrames = chimeSrc.frames, fadeOutFrames = (0.25 * sampleRate).toInt(), colorHex = 0xFF2DD4BF),
+                TimelineClip(UUID.randomUUID().toString(), whooshSrc.id, "Cinematic Whoosh", startFrame = (3.8 * sampleRate).toInt(), durationFrames = whooshSrc.frames, fadeInFrames = (0.08 * sampleRate).toInt(), fadeOutFrames = (0.18 * sampleRate).toInt(), colorHex = 0xFF38BDF8),
+                TimelineClip(UUID.randomUUID().toString(), whooshSrc.id, "Cinematic Whoosh", startFrame = (8.7 * sampleRate).toInt(), durationFrames = whooshSrc.frames, gainDb = -1.5f, fadeInFrames = (0.08 * sampleRate).toInt(), fadeOutFrames = (0.18 * sampleRate).toInt(), colorHex = 0xFF38BDF8)
+            )
+        )
+
+        val noiseTrack = MixerTrack(
+            id = UUID.randomUUID().toString(),
+            name = "Ambience & Noise",
+            role = TrackRole.NOISE,
+            filePath = null,
+            sampleRate = sampleRate,
+            left = vinylAudio.left,
+            right = vinylAudio.right,
+            waveformPeaks = vinylAudio.waveformPeaks,
+            sourceLabel = "Built-in Noise",
+            settings = ChannelSettings(gainDb = -18.0f, hpfHz = 120f, stereoWidth = 1.25f, presetName = "Ambient Bed", duckingEnabled = false),
+            clips = listOf(
+                TimelineClip(UUID.randomUUID().toString(), vinylSrc.id, "Warm Vinyl Crackle", startFrame = 0, durationFrames = vinylSrc.frames, fadeInFrames = (0.8 * sampleRate).toInt(), fadeOutFrames = (1.2 * sampleRate).toInt(), colorHex = 0xFFD97706)
+            )
+        )
+
+        val musicTrack = MixerTrack(
+            id = UUID.randomUUID().toString(),
+            name = "Music Bed",
+            role = TrackRole.BEAT,
+            filePath = null,
+            sampleRate = sampleRate,
+            left = bedL,
+            right = bedR,
+            waveformPeaks = bedSrc.waveformPeaks,
+            sourceLabel = "Demo Music",
+            settings = ChannelSettings(gainDb = -4.0f, eqHighDb = -1.5f, reverbSend = 0.2f, duckingEnabled = true),
+            clips = listOf(
+                TimelineClip(UUID.randomUUID().toString(), bedSrc.id, "Warm Podcast Bed", startFrame = 0, durationFrames = bedSrc.frames, fadeInFrames = (0.6 * sampleRate).toInt(), fadeOutFrames = (1.4 * sampleRate).toInt(), colorHex = TrackRole.BEAT.colorHex)
+            )
+        )
+
+        val markers = listOf(
+            TimelineMarker(UUID.randomUUID().toString(), (0.7 * sampleRate).toInt(), "Intro", 0xFF2DD4BF),
+            TimelineMarker(UUID.randomUUID().toString(), (4.6 * sampleRate).toInt(), "Whoosh Cut", 0xFF38BDF8),
+            TimelineMarker(UUID.randomUUID().toString(), (10.1 * sampleRate).toInt(), "Outro", 0xFFFF742E)
+        )
+
+        val sources = listOf(v1Src, v2Src, v3Src, bedSrc, whooshSrc, chimeSrc, vinylSrc).associateBy { it.id }
+        return VoiceDemoBundle(listOf(voiceTrack, sfxTrack, noiseTrack, musicTrack), sources, markers)
     }
 }
