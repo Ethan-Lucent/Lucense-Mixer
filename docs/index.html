@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lucense Mixer — Effortless Mix &amp; Master Studio for Windows &amp; Linux</title>
+  <meta name="description" content="Free, open-source Mix &amp; Master studio for Windows and Linux built on Lucense's Kotlin &amp; Compose Desktop engine. Drag-and-drop stems, 1-click Auto-Balance &amp; Auto-Master, ITU-R BS.1770-4 LUFS metering, FFT spectrum, brickwall true-peak limiter, and 24-bit WAV/FLAC/MP3 export.">
+  <meta name="theme-color" content="#130b08">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #130b08;
+      --sidebar: #1c120e;
+      --surface: #1f1510;
+      --surface-raised: #2b1f1a;
+      --surface-hover: #392a24;
+      --line: rgba(211, 180, 166, 0.20);
+      --line-strong: rgba(211, 180, 166, 0.34);
+      --text: #fff1ea;
+      --text-secondary: #d3b4a6;
+      --text-muted: #a7897b;
+      --accent: #ff742e;
+      --accent-soft: rgba(255, 116, 46, 0.16);
+      --accent-ink: #0b0d0f;
+      --ok: #2aa198;
+      --warn: #e09f3e;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --radius: 10px;
+      --container: 1080px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.58;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      background: var(--surface-raised);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .container { width: min(var(--container), calc(100% - 40px)); margin: 0 auto; }
+
+    header {
+      position: sticky; top: 0; z-index: 40;
+      height: 56px;
+      background: rgba(19, 11, 8, 0.88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .header-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; font-weight: 600; font-size: 0.96rem; letter-spacing: -0.02em; }
+    .brand img { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--line-strong); }
+    .ver-pill {
+      font-family: var(--font-mono); font-size: 0.7rem; color: var(--accent);
+      background: var(--accent-soft); border: 1px solid rgba(255,116,46,0.45);
+      border-radius: 5px; padding: 2px 6px; font-weight: 500;
+    }
+    nav { display: flex; align-items: center; gap: 20px; }
+    nav a { text-decoration: none; font-size: 0.86rem; color: var(--text-secondary); }
+    nav a:hover { color: var(--text); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      text-decoration: none; font-size: 0.875rem; font-weight: 600;
+      padding: 9px 16px; border-radius: 7px; border: 1px solid transparent; cursor: pointer;
+      white-space: nowrap; transition: opacity 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+    }
+    .btn-sm { padding: 6px 12px; font-size: 0.81rem; }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--line-strong); font-weight: 500; }
+    .btn-secondary:hover { background: var(--surface-hover); }
+
+    .hero { padding: 54px 0 38px; }
+    .hero-inner { max-width: 780px; }
+    .kicker {
+      font-family: var(--font-mono); font-size: 0.73rem; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--accent); display: block; margin-bottom: 14px;
+    }
+    h1 {
+      font-size: clamp(2.15rem, 4.6vw, 3.4rem);
+      font-weight: 700; line-height: 1.07; letter-spacing: -0.036em; margin-bottom: 16px;
+    }
+    .lead { font-size: 1.04rem; color: var(--text-secondary); max-width: 64ch; margin-bottom: 24px; }
+    .lead strong { color: var(--text); }
+    .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .hero-platforms { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .plat-btn {
+      display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 7px;
+      border: 1px solid var(--line); background: var(--surface); color: var(--text);
+      font-size: 0.82rem; font-weight: 500; text-decoration: none;
+    }
+    .plat-btn:hover, .plat-btn.is-current { border-color: var(--accent); background: var(--accent-soft); }
+    .plat-ext { font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-muted); }
+    .footnote { font-family: var(--font-mono); font-size: 0.73rem; color: var(--text-muted); }
+
+    /* Console visual preview card */
+    .preview-card {
+      margin-top: 32px;
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      background: var(--surface);
+      overflow: hidden;
+      box-shadow: 0 28px 70px -30px rgba(0, 0, 0, 0.75);
+    }
+    .preview-bar {
+      height: 36px; padding: 0 14px; background: var(--sidebar);
+      border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-secondary);
+    }
+    .preview-body {
+      display: grid; grid-template-columns: 1fr 290px; gap: 12px; padding: 14px; background: var(--bg);
+    }
+    .strips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .strip {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 9px;
+      padding: 12px 10px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .strip.active { border-color: var(--accent); background: var(--surface-raised); }
+    .role-tag { font-family: var(--font-mono); font-size: 0.65rem; font-weight: 600; padding: 2px 7px; border-radius: 4px; }
+    .fader-vis { width: 100%; height: 150px; display: flex; justify-content: center; gap: 12px; align-items: stretch; padding: 6px 0; }
+    .f-track { width: 8px; background: var(--bg); border-radius: 4px; position: relative; }
+    .f-fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 4px; }
+    .f-cap { position: absolute; left: -11px; right: -11px; height: 14px; background: var(--text); border-radius: 3px; border: 2px solid var(--bg); }
+    .m-bar { width: 10px; background: linear-gradient(to top, var(--ok) 0%, var(--ok) 68%, var(--warn) 84%, #e55365 100%); border-radius: 3px; opacity: 0.85; }
+    .db-val { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-secondary); }
+    .rack {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 9px;
+      padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .lufs-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 8px 4px; }
+    .lufs-num { font-family: var(--font-mono); font-size: 0.92rem; font-weight: 600; color: var(--accent); }
+    .lufs-lbl { font-family: var(--font-mono); font-size: 0.62rem; color: var(--text-muted); }
+    .spec-bars { height: 58px; display: flex; align-items: flex-end; gap: 3px; padding: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; }
+    .spec-bars span { flex: 1; background: var(--accent); border-radius: 2px 2px 0 0; opacity: 0.82; }
+    .rack-pill { display: flex; justify-content: space-between; font-size: 0.76rem; padding: 6px 8px; border-radius: 6px; background: var(--surface-raised); border: 1px solid var(--line); }
+
+    section { padding: 58px 0; border-top: 1px solid var(--line); }
+    .sec-head { max-width: 660px; margin-bottom: 28px; }
+    h2 { font-size: clamp(1.55rem, 2.7vw, 2.05rem); font-weight: 700; letter-spacing: -0.03em; margin-bottom: 8px; }
+    .sec-head p { color: var(--text-secondary); font-size: 0.96rem; }
+
+    .bento {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+    }
+    .cell { background: var(--surface); padding: 24px; }
+    .cell h3 { font-size: 0.98rem; font-weight: 600; margin-bottom: 6px; }
+    .cell p { font-size: 0.87rem; color: var(--text-secondary); }
+    .idx { font-family: var(--font-mono); font-size: 0.7rem; color: var(--accent); margin-bottom: 8px; display: block; }
+
+    .dl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .dl-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 24px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .dl-card.recommended { border-color: var(--accent); background: var(--surface-raised); }
+    .dl-top { display: flex; justify-content: space-between; align-items: center; }
+    .badge {
+      display: none; font-family: var(--font-mono); font-size: 0.66rem; text-transform: uppercase;
+      color: var(--accent); border: 1px solid var(--accent); background: var(--accent-soft);
+      border-radius: 4px; padding: 2px 6px;
+    }
+    .dl-card.recommended .badge { display: inline-block; }
+    .dl-card h3 { font-size: 1.08rem; font-weight: 600; }
+    .dl-req { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); margin-top: -8px; }
+    .dl-card ul { list-style: none; font-size: 0.86rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 5px; flex: 1; }
+    .dl-footer { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+    .dl-pills { display: flex; flex-wrap: wrap; gap: 7px; }
+    .dl-pill {
+      font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-secondary);
+      text-decoration: none; border: 1px solid var(--line); background: var(--bg);
+      border-radius: 6px; padding: 4px 9px;
+    }
+    .dl-pill:hover { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+    .dl-size { font-family: var(--font-mono); font-size: 0.72rem; opacity: 0.82; }
+
+    footer { border-top: 1px solid var(--line); padding: 28px 0 42px; color: var(--text-muted); font-size: 0.84rem; }
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
+    .footer-links { display: flex; gap: 18px; flex-wrap: wrap; }
+    .footer-links a { text-decoration: none; color: var(--text-secondary); }
+    .footer-links a:hover { color: var(--text); }
+
+    @media (max-width: 860px) {
+      .bento, .dl-grid, .preview-body { grid-template-columns: 1fr; }
+      nav { display: none; }
+    }
+    @media (max-width: 560px) {
+      .strips { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container header-inner">
+      <a class="brand" href="#top">
+        <img src="logo.png" alt="Lucense Mixer logo" width="26" height="26">
+        <span>Lucense Mixer</span>
+        <span class="ver-pill" id="nav-ver">v0.1.0-alpha.1</span>
+      </a>
+      <nav>
+        <a href="#features">Features</a>
+        <a href="#download">Download</a>
+        <a href="https://github.com/Ethan-Lucent/Lucense-Mixer" rel="noopener">GitHub</a>
+        <a href="https://ethan-lucent.github.io/Lucense/" rel="noopener">Lucense Player</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="#download">Download</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="container hero">
+      <div class="hero-inner">
+        <span class="kicker">Pre-Release · MIT Open Source · Windows &amp; Linux</span>
+        <h1>Mix and master in seconds. Zero DAW clutter.</h1>
+        <p class="lead">
+          <strong>Lucense Mixer</strong> is an effortless open-source mix &amp; master studio built on Lucense's Kotlin and Compose Desktop engine. Drop in audio tracks or AI stems, hit <strong>Auto-Balance</strong> and <strong>Auto-Master</strong>, shape tone with musical one-knob controls, and export broadcast-ready <strong>24-bit WAV, FLAC, or MP3 320k</strong> masters.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" id="hero-dl" href="https://github.com/Ethan-Lucent/Lucense-Mixer/releases/tag/v0.1.0-alpha.1">Download <span id="hero-ver">v0.1.0-alpha.1</span><span class="dl-size" id="hero-size"></span></a>
+          <a class="btn btn-secondary" href="https://github.com/Ethan-Lucent/Lucense-Mixer" rel="noopener">View on GitHub</a>
+        </div>
+        <div class="hero-platforms">
+          <a class="plat-btn" id="hero-win" href="https://github.com/Ethan-Lucent/Lucense-Mixer/releases/tag/v0.1.0-alpha.1">Windows <span class="plat-ext">.msi</span></a>
+          <a class="plat-btn" id="hero-lin" href="https://github.com/Ethan-Lucent/Lucense-Mixer/releases/tag/v0.1.0-alpha.1">Linux <span class="plat-ext">.deb</span></a>
+          <a class="plat-btn" href="#download">All formats <span class="plat-ext">↓</span></a>
+        </div>
+        <div class="footnote">100% free &amp; open source · Offline DSP · Zero accounts · Zero telemetry · Built-in 4-stem demo session</div>
+      </div>
+
+      <div class="preview-card" aria-label="Lucense Mixer console preview">
+        <div class="preview-bar">
+          <span><strong>Lucense Mixer</strong> · Demo Synthwave Session (112 BPM)</span>
+          <span>Space: Play · B: A/B Bypass · L: Loop</span>
+        </div>
+        <div class="preview-body">
+          <div class="strips">
+            <div class="strip active">
+              <span class="role-tag" style="background:rgba(255,116,46,.18);color:#ff742e">VOCALS</span>
+              <div class="fader-vis">
+                <div class="f-track"><div class="f-fill" style="height:72%;background:#ff742e"></div><div class="f-cap" style="bottom:68%"></div></div>
+                <div class="m-bar" style="height:76%"></div>
+              </div>
+              <span class="db-val">-1.5 dB</span>
+            </div>
+            <div class="strip">
+              <span class="role-tag" style="background:rgba(229,83,101,.18);color:#e55365">DRUMS</span>
+              <div class="fader-vis">
+                <div class="f-track"><div class="f-fill" style="height:78%;background:#e55365"></div><div class="f-cap" style="bottom:74%"></div></div>
+                <div class="m-bar" style="height:82%"></div>
+              </div>
+              <span class="db-val">-0.5 dB</span>
+            </div>
+            <div class="strip">
+              <span class="role-tag" style="background:rgba(123,104,238,.18);color:#7b68ee">BASS</span>
+              <div class="fader-vis">
+                <div class="f-track"><div class="f-fill" style="height:68%;background:#7b68ee"></div><div class="f-cap" style="bottom:64%"></div></div>
+                <div class="m-bar" style="height:70%"></div>
+              </div>
+              <span class="db-val">-2.0 dB</span>
+            </div>
+            <div class="strip">
+              <span class="role-tag" style="background:rgba(42,161,152,.18);color:#2aa198">KEYS</span>
+              <div class="fader-vis">
+                <div class="f-track"><div class="f-fill" style="height:58%;background:#2aa198"></div><div class="f-cap" style="bottom:54%"></div></div>
+                <div class="m-bar" style="height:60%"></div>
+              </div>
+              <span class="db-val">-4.0 dB</span>
+            </div>
+          </div>
+          <div class="rack">
+            <div class="lufs-row">
+              <div><div class="lufs-num">-14.0</div><div class="lufs-lbl">INT LUFS</div></div>
+              <div><div class="lufs-num" style="color:var(--text)">-13.2</div><div class="lufs-lbl">SHORT</div></div>
+              <div><div class="lufs-num" style="color:var(--ok)">-1.0</div><div class="lufs-lbl">dBTP</div></div>
+            </div>
+            <div class="spec-bars" aria-hidden="true">
+              <span style="height:78%"></span><span style="height:88%"></span><span style="height:80%"></span>
+              <span style="height:66%"></span><span style="height:72%"></span><span style="height:60%"></span>
+              <span style="height:54%"></span><span style="height:64%"></span><span style="height:58%"></span>
+              <span style="height:48%"></span><span style="height:44%"></span><span style="height:52%"></span>
+              <span style="height:40%"></span><span style="height:34%"></span><span style="height:28%"></span>
+              <span style="height:22%"></span>
+            </div>
+            <div class="rack-pill"><span>Tone EQ &amp; Tilt</span><strong style="color:var(--accent)">ON</strong></div>
+            <div class="rack-pill"><span>Glue &amp; Tape Warmth</span><strong style="color:var(--accent)">ON</strong></div>
+            <div class="rack-pill"><span>Mono Bass (&lt;120 Hz)</span><strong style="color:var(--accent)">ON</strong></div>
+            <div class="rack-pill"><span>Brickwall Limiter</span><strong style="color:var(--warn)">-1.0 dBTP</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="container">
+        <div class="sec-head">
+          <h2>Built for fast, musical results</h2>
+          <p>Everything you actually need to finish a track — with none of the sprawling plugin clutter.</p>
+        </div>
+        <div class="bento">
+          <div class="cell">
+            <span class="idx">01 / AUTO-BALANCE</span>
+            <h3>One-click stem balancing</h3>
+            <p>Measures each track's integrated loudness, detects roles (Vocals, Drums, Bass, Guitar, Keys), sets clean fader headroom, and applies subtle starting presets.</p>
+          </div>
+          <div class="cell">
+            <span class="idx">02 / AUTO-MASTER</span>
+            <h3>Hit streaming loudness cleanly</h3>
+            <p>Analyzes your pre-master mix for LUFS and spectral tilt, then iteratively dials in gentle EQ, glue compression, warmth, and limiter drive for Streaming, Club, Warm, or Podcast targets.</p>
+          </div>
+          <div class="cell">
+            <span class="idx">03 / TRACK STRIP</span>
+            <h3>Musical one-knob FX</h3>
+            <p>Clean-up High-Pass Filter, 3-band EQ, soft-knee one-knob compressor with live GR readout, Mid/Side stereo width, reverb send, and 7 instant presets.</p>
+          </div>
+          <div class="cell">
+            <span class="idx">04 / MASTER RACK</span>
+            <h3>Complete finishing chain</h3>
+            <p>4-band tone EQ + tilt, stereo-linked glue bus compressor, tape warmth saturation, Linkwitz-Riley Mono Bass (&lt;120 Hz), and a 4 ms lookahead brickwall true-peak limiter.</p>
+          </div>
+          <div class="cell">
+            <span class="idx">05 / METERING</span>
+            <h3>Accurate BS.1770-4 LUFS</h3>
+            <p>Live Momentary, Short-Term, and gated Integrated LUFS, 4× cubic inter-sample True Peak (dBTP), stereo LED meters, 48-band FFT spectrum, and instant A/B Bypass.</p>
+          </div>
+          <div class="cell">
+            <span class="idx">06 / EXPORT &amp; SESSIONS</span>
+            <h3>Ready for every release</h3>
+            <p>Built-in 24-bit &amp; 16-bit WAV export with optional 2-pass target LUFS normalization, FLAC &amp; MP3 320 kbps via <code>ffmpeg</code>, and lightweight <code>.lmix</code> JSON sessions.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="container">
+        <div class="sec-head">
+          <h2>Download Lucense Mixer</h2>
+          <p>Direct pre-release builds for Windows and Linux, compiled transparently on GitHub Actions with published SHA-256 checksums.</p>
+        </div>
+        <div class="dl-grid">
+          <article class="dl-card" id="card-windows">
+            <div class="dl-top">
+              <h3>Windows</h3>
+              <span class="badge">Detected</span>
+            </div>
+            <div class="dl-req">Windows 10 / 11 · x64</div>
+            <ul>
+              <li>Per-user <code>.msi</code> installer (no admin required)</li>
+              <li>Portable <code>.zip</code> option for zero-install use</li>
+              <li>Built-in WAV/MP3/FLAC/OGG &amp; 24-bit export</li>
+            </ul>
+            <div class="dl-footer">
+              <a class="btn btn-primary" id="dl-win-msi" href="https://github.com/Ethan-Lucent/Lucense-Mixer/releases/tag/v0.1.0-alpha.1">Download .msi<span class="dl-size" id="dl-win-size"></span></a>
+              <div class="dl-pills">
+                <a class="dl-pill" id="dl-win-zip" href="https://github.com/Ethan-Lucent/Lucense-Mixer/releases/tag/v0.1.0-alpha.1">Portable .zip</a>
+                <a class="dl-pill" id="dl-win-sha" href="https://github.com/Ethan-Lucent/Lucense-Mixer/releases/tag/v0.1.0-alpha.1">SHA256</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="dl-card" id="card-linux">
+            <div class="dl-top">
+              <h3>Linux</h3>
+              <span class="badge">Detected</span>
+            </div>
+            <div class="dl-req">x64 · Debian · Ubuntu · Fedora · Portable</div>
+            <ul>
+              <li><code>.deb</code>, <code>.rpm</code>, and portable <code>.tar.gz</code></li>
+              <li>Uses system <code>ffmpeg</code> automatically for M4A/Opus/FLAC/MP3</li>
+              <li>Zero telemetry, offline-first DSP</li>
+            </ul>
+            <div class="dl-footer">
+              <a class="btn btn-primary" id="dl-lin-deb" href="https://github.com/Ethan-Lucent/Lucense-Mixer/releases/tag/v0.1.0-alpha.1">Download .deb<span class="dl-size" id="dl-lin-size"></span></a>
+              <div class="dl-pills">
+                <a class="dl-pill" id="dl-lin-rpm" href="https://github.com/Ethan-Lucent/Lucense-Mixer/releases/tag/v0.1.0-alpha.1">.rpm</a>
+                <a class="dl-pill" id="dl-lin-tar" href="https://github.com/Ethan-Lucent/Lucense-Mixer/releases/tag/v0.1.0-alpha.1">.tar.gz</a>
+                <a class="dl-pill" id="dl-lin-sha" href="https://github.com/Ethan-Lucent/Lucense-Mixer/releases/tag/v0.1.0-alpha.1">SHA256</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>© 2026 <strong>Lucense Mixer</strong> by <a href="https://github.com/Ethan-Lucent" style="color:var(--text);text-decoration:none">Ethan Lucent</a> · MIT License</div>
+      <div class="footer-links">
+        <a href="https://github.com/Ethan-Lucent/Lucense-Mixer">GitHub</a>
+        <a href="https://github.com/Ethan-Lucent/Lucense-Mixer/releases">Releases</a>
+        <a href="https://ethan-lucent.github.io/Lucense/">Lucense Player</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const ua = navigator.userAgent.toLowerCase();
+    const isWin = /win/.test(ua);
+    const isLin = /linux/.test(ua) && !/android/.test(ua);
+    if (isWin) {
+      document.getElementById('card-windows').classList.add('recommended');
+      document.getElementById('hero-win').classList.add('is-current');
+      document.getElementById('hero-dl').innerHTML = 'Download for Windows <span id="hero-ver">v0.1.0-alpha.1</span><span class="dl-size" id="hero-size"></span>';
+    } else if (isLin) {
+      document.getElementById('card-linux').classList.add('recommended');
+      document.getElementById('hero-lin').classList.add('is-current');
+      document.getElementById('hero-dl').innerHTML = 'Download for Linux <span id="hero-ver">v0.1.0-alpha.1</span><span class="dl-size" id="hero-size"></span>';
+    }
+
+    const fmtSize = bytes => bytes > 0 ? ' · ' + Math.round(bytes / (1024 * 1024)) + ' MB' : '';
+    fetch('https://api.github.com/repos/Ethan-Lucent/Lucense-Mixer/releases?per_page=1', {
+      headers: { Accept: 'application/vnd.github+json' }
+    })
+      .then(r => r.ok ? r.json() : null)
+      .then(list => {
+        const rel = Array.isArray(list) ? list[0] : null;
+        if (!rel || !rel.tag_name) return;
+        const navVer = document.getElementById('nav-ver');
+        const heroVer = document.getElementById('hero-ver');
+        if (navVer) navVer.textContent = rel.tag_name;
+        if (heroVer) heroVer.textContent = rel.tag_name;
+        const assets = Array.isArray(rel.assets) ? rel.assets : [];
+        const pick = fn => assets.find(a => a && a.name && a.browser_download_url && fn(a.name.toLowerCase()));
+        const set = (id, asset, sizeId) => {
+          if (!asset) return;
+          const el = document.getElementById(id);
+          if (el) el.href = asset.browser_download_url;
+          if (sizeId) {
+            const sz = document.getElementById(sizeId);
+            if (sz) sz.textContent = fmtSize(asset.size);
+          }
+        };
+        const winMsi = pick(n => n.endsWith('.msi'));
+        const winZip = pick(n => n.includes('windows') && n.endsWith('.zip'));
+        const winSha = pick(n => n === 'sha256sums-windows');
+        const linDeb = pick(n => n.endsWith('.deb'));
+        const linRpm = pick(n => n.endsWith('.rpm'));
+        const linTar = pick(n => n.includes('linux') && n.endsWith('.tar.gz'));
+        const linSha = pick(n => n === 'sha256sums-linux');
+        set('dl-win-msi', winMsi, 'dl-win-size');
+        set('hero-win', winMsi);
+        set('dl-win-zip', winZip);
+        set('dl-win-sha', winSha);
+        set('dl-lin-deb', linDeb, 'dl-lin-size');
+        set('hero-lin', linDeb);
+        set('dl-lin-rpm', linRpm);
+        set('dl-lin-tar', linTar);
+        set('dl-lin-sha', linSha);
+        if (isWin) set('hero-dl', winMsi, 'hero-size');
+        else if (isLin) set('hero-dl', linDeb, 'hero-size');
+        else set('hero-dl', winMsi || linDeb, 'hero-size');
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>
