@@ -25,6 +25,16 @@ enum class WorkspaceMode(val label: String) {
     MIXER("Mix & Master")
 }
 
+enum class AppPage(val label: String) {
+    HOME("Home"),
+    VOICE("Voice & Cuts"),
+    SFX("Sound FX"),
+    MIXER("Mixer"),
+    MASTER("Master"),
+    EXPORT("Export"),
+    SETTINGS("Settings")
+}
+
 /**
  * Shared decoded audio source stored once in the session Media & SFX Bin and referenced
  * non-destructively by one or more [TimelineClip] instances.

@@ -70,15 +70,65 @@ fun MixerConsole(
     modifier: Modifier = Modifier,
     onAddTracks: () -> Unit,
     onLoadDemo: () -> Unit,
+    onAutoBalance: () -> Unit = {},
     onSelectTrack: (String) -> Unit,
     onRemoveTrack: (String) -> Unit,
     onRoleChange: (String, TrackRole) -> Unit,
     onSettingsChange: (String, (ChannelSettings) -> ChannelSettings) -> Unit
 ) {
-    Column(modifier = modifier.fillMaxSize().background(palette.bg).padding(horizontal = 14.dp)) {
+    Column(modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp)) {
         if (state.tracks.isEmpty()) {
             EmptyDropZone(palette = palette, onAddTracks = onAddTracks, onLoadDemo = onLoadDemo)
             return@Column
+        }
+
+        // Clean page header with 1-click Auto-Balance
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    if (state.proMode) "Studio Mixer (Pro)" else "Easy Mixer",
+                    color = palette.text,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.4).sp
+                )
+                Text(
+                    if (state.proMode) "Full channel strip with HPF, 3-band EQ, compression, stereo width, and reverb send."
+                    else "Slide volumes to taste or hit Auto-Balance for clean headroom instantly.",
+                    color = palette.textDim,
+                    fontSize = 11.5.sp
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(palette.accent)
+                        .clickable(onClick = onAutoBalance)
+                        .padding(horizontal = 13.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("Auto-Balance", color = palette.accentInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(palette.surface)
+                        .border(1.dp, palette.lineStrong, RoundedCornerShape(8.dp))
+                        .clickable(onClick = onAddTracks)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, tint = palette.accent, modifier = Modifier.size(14.dp))
+                    Text("Add Track", color = palette.text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+            }
         }
 
         // Horizontal mixer fader bank
@@ -121,12 +171,13 @@ fun MixerConsole(
             }
         }
 
-        // Selected Track Simple FX Strip
+        // Selected Track Simple FX Strip (adapts to Easy vs Pro Mode)
         val selected = state.tracks.firstOrNull { it.id == state.selectedTrackId } ?: state.tracks.first()
         val selMeter = meters.channelMeters[selected.id] ?: ChannelMeter()
         SelectedTrackFxBar(
             track = selected,
             grDb = selMeter.grDb,
+            proMode = state.proMode,
             palette = palette,
             onChange = { fn -> onSettingsChange(selected.id, fn) }
         )
@@ -480,6 +531,7 @@ private fun TogglePill(
 private fun SelectedTrackFxBar(
     track: MixerTrack,
     grDb: Float,
+    proMode: Boolean,
     palette: MixerPalette,
     onChange: ((ChannelSettings) -> ChannelSettings) -> Unit
 ) {
@@ -530,28 +582,43 @@ private fun SelectedTrackFxBar(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CompactSlider("HPF", if (s.hpfHz < 18f) "Off" else "${s.hpfHz.toInt()} Hz", s.hpfHz, 0f..260f, palette, Modifier.weight(1f)) {
-                onChange { st -> st.copy(hpfHz = it, presetName = "Custom") }
-            }
-            CompactSlider("Low 100Hz", "%+.1f dB".format(s.eqLowDb), s.eqLowDb, -12f..12f, palette, Modifier.weight(1f)) {
-                onChange { st -> st.copy(eqLowDb = it, presetName = "Custom") }
-            }
-            CompactSlider("Mid 1.2k", "%+.1f dB".format(s.eqMidDb), s.eqMidDb, -12f..12f, palette, Modifier.weight(1f)) {
-                onChange { st -> st.copy(eqMidDb = it, presetName = "Custom") }
-            }
-            CompactSlider("Air 8kHz", "%+.1f dB".format(s.eqHighDb), s.eqHighDb, -12f..12f, palette, Modifier.weight(1f)) {
-                onChange { st -> st.copy(eqHighDb = it, presetName = "Custom") }
-            }
-            CompactSlider(
-                "Comp",
-                if (grDb > 0.2f) "${(s.compAmount * 100).roundToInt()}% (-%.1f)".format(grDb) else "${(s.compAmount * 100).roundToInt()}%",
-                s.compAmount, 0f..1f, palette, Modifier.weight(1f)
-            ) { onChange { st -> st.copy(compAmount = it, presetName = "Custom") } }
-            CompactSlider("Width", "${(s.stereoWidth * 100).roundToInt()}%", s.stereoWidth, 0f..1.6f, palette, Modifier.weight(1f)) {
-                onChange { st -> st.copy(stereoWidth = it, presetName = "Custom") }
-            }
-            CompactSlider("Reverb", "${(s.reverbSend * 100).roundToInt()}%", s.reverbSend, 0f..1f, palette, Modifier.weight(1f)) {
-                onChange { st -> st.copy(reverbSend = it, presetName = "Custom") }
+            if (!proMode) {
+                CompactSlider("Warmth (Bass)", "%+.1f dB".format(s.eqLowDb), s.eqLowDb, -10f..10f, palette, Modifier.weight(1f)) {
+                    onChange { st -> st.copy(eqLowDb = it, presetName = "Custom") }
+                }
+                CompactSlider("Clarity (Voice)", "%+.1f dB".format(s.eqMidDb), s.eqMidDb, -10f..10f, palette, Modifier.weight(1f)) {
+                    onChange { st -> st.copy(eqMidDb = it, eqHighDb = (it * 0.6f).coerceIn(-8f, 8f), presetName = "Custom") }
+                }
+                CompactSlider("Punch (Comp)", "${(s.compAmount * 100).roundToInt()}%", s.compAmount, 0f..1f, palette, Modifier.weight(1f)) {
+                    onChange { st -> st.copy(compAmount = it, presetName = "Custom") }
+                }
+                CompactSlider("Space (Reverb)", "${(s.reverbSend * 100).roundToInt()}%", s.reverbSend, 0f..1f, palette, Modifier.weight(1f)) {
+                    onChange { st -> st.copy(reverbSend = it, presetName = "Custom") }
+                }
+            } else {
+                CompactSlider("HPF", if (s.hpfHz < 18f) "Off" else "${s.hpfHz.toInt()} Hz", s.hpfHz, 0f..260f, palette, Modifier.weight(1f)) {
+                    onChange { st -> st.copy(hpfHz = it, presetName = "Custom") }
+                }
+                CompactSlider("Low 100Hz", "%+.1f dB".format(s.eqLowDb), s.eqLowDb, -12f..12f, palette, Modifier.weight(1f)) {
+                    onChange { st -> st.copy(eqLowDb = it, presetName = "Custom") }
+                }
+                CompactSlider("Mid 1.2k", "%+.1f dB".format(s.eqMidDb), s.eqMidDb, -12f..12f, palette, Modifier.weight(1f)) {
+                    onChange { st -> st.copy(eqMidDb = it, presetName = "Custom") }
+                }
+                CompactSlider("Air 8kHz", "%+.1f dB".format(s.eqHighDb), s.eqHighDb, -12f..12f, palette, Modifier.weight(1f)) {
+                    onChange { st -> st.copy(eqHighDb = it, presetName = "Custom") }
+                }
+                CompactSlider(
+                    "Comp",
+                    if (grDb > 0.2f) "${(s.compAmount * 100).roundToInt()}% (-%.1f)".format(grDb) else "${(s.compAmount * 100).roundToInt()}%",
+                    s.compAmount, 0f..1f, palette, Modifier.weight(1f)
+                ) { onChange { st -> st.copy(compAmount = it, presetName = "Custom") } }
+                CompactSlider("Width", "${(s.stereoWidth * 100).roundToInt()}%", s.stereoWidth, 0f..1.6f, palette, Modifier.weight(1f)) {
+                    onChange { st -> st.copy(stereoWidth = it, presetName = "Custom") }
+                }
+                CompactSlider("Reverb", "${(s.reverbSend * 100).roundToInt()}%", s.reverbSend, 0f..1f, palette, Modifier.weight(1f)) {
+                    onChange { st -> st.copy(reverbSend = it, presetName = "Custom") }
+                }
             }
         }
     }

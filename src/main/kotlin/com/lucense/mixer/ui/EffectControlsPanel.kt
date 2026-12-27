@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,12 +67,112 @@ fun EffectControlsPanel(
     onApplyDucking: () -> Unit,
     onClearDucking: () -> Unit
 ) {
-    var tab by remember { mutableStateOf(InspectorTab.FX) }
     val selectedTrack = state.tracks.firstOrNull { it.id == state.selectedTrackId }
     val selectedClip = state.tracks.asSequence()
         .flatMap { it.clips.asSequence() }
         .firstOrNull { it.id == state.selectedClipId }
 
+    // Easy Mode inspector: compact, plain-English controls with zero overwhelm
+    if (!state.proMode) {
+        Column(
+            modifier = Modifier
+                .width(248.dp)
+                .fillMaxHeight()
+                .background(palette.surface)
+                .border(1.dp, palette.line)
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Quick Controls", color = palette.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+
+            if (selectedClip != null) {
+                val sr = state.sampleRate.coerceAtLeast(1).toDouble()
+                InspectorCard(palette, selectedClip.name) {
+                    CompactSlider("Volume", formatDb(selectedClip.gainDb), selectedClip.gainDb, -18f..12f, palette) { g ->
+                        onUpdateClip(selectedClip.id) { it.copy(gainDb = g) }
+                    }
+                    val maxFadeMs = ((selectedClip.durationFrames / sr) * 500.0).toFloat().coerceAtLeast(50f).coerceAtMost(2500f)
+                    val fadeInMs = (selectedClip.fadeInFrames / sr * 1000.0).toFloat()
+                    val fadeOutMs = (selectedClip.fadeOutFrames / sr * 1000.0).toFloat()
+                    CompactSlider("Fade In", "${fadeInMs.roundToInt()} ms", fadeInMs, 0f..maxFadeMs, palette) { ms ->
+                        onUpdateClip(selectedClip.id) { it.copy(fadeInFrames = (ms / 1000.0 * sr).roundToInt()) }
+                    }
+                    CompactSlider("Fade Out", "${fadeOutMs.roundToInt()} ms", fadeOutMs, 0f..maxFadeMs, palette) { ms ->
+                        onUpdateClip(selectedClip.id) { it.copy(fadeOutFrames = (ms / 1000.0 * sr).roundToInt()) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        SmallChip("Split", false, palette, Modifier.weight(1f), onClick = onSplitAtPlayhead)
+                        SmallChip("Delete", false, palette, Modifier.weight(1f)) { onDeleteClip(false) }
+                    }
+                }
+            }
+
+            if (selectedTrack != null) {
+                val s = selectedTrack.settings
+                InspectorCard(palette, "Voice Style") {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(
+                            VoiceFxMode.NONE,
+                            VoiceFxMode.BROADCAST,
+                            VoiceFxMode.RADIO,
+                            VoiceFxMode.TELEPHONE,
+                            VoiceFxMode.ECHO
+                        ).forEach { mode ->
+                            SmallChip(mode.label, s.voiceFx == mode, palette) {
+                                onUpdateTrackSettings(selectedTrack.id) { it.copy(voiceFx = mode, presetName = "Custom") }
+                            }
+                        }
+                    }
+                    val cleanOn = s.gateThresholdDb > -59f || s.deEsserAmount > 0.05f
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Voice Cleanup", color = palette.text, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            Text("Cuts hiss & sharp 'S' sounds", color = palette.textMuted, fontSize = 9.5.sp)
+                        }
+                        Switch(
+                            checked = cleanOn,
+                            onCheckedChange = { on ->
+                                onUpdateTrackSettings(selectedTrack.id) {
+                                    if (on) it.copy(gateThresholdDb = -44f, deEsserAmount = 0.45f, hpfHz = if (it.hpfHz < 20f) 85f else it.hpfHz)
+                                    else it.copy(gateThresholdDb = -60f, deEsserAmount = 0f)
+                                }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = palette.accentInk, checkedTrackColor = palette.accent)
+                        )
+                    }
+                }
+            }
+
+            InspectorCard(palette, "Background Music") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(palette.accent)
+                        .clickable(onClick = onApplyDucking)
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Duck Music Under Voice", color = palette.accentInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text(
+                    "Need EQ, gate dB & LUFS meters? Turn on Pro Mode in Settings.",
+                    color = palette.textMuted,
+                    fontSize = 9.5.sp,
+                    lineHeight = 13.sp
+                )
+            }
+        }
+        return
+    }
+
+    // Professional Mode inspector: full tabbed Clip FX, Voice Cleanup, Auto-Duck & LUFS
+    var tab by remember { mutableStateOf(InspectorTab.FX) }
     Column(
         modifier = Modifier
             .width(292.dp)
@@ -80,7 +182,6 @@ fun EffectControlsPanel(
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Inspector tab bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -126,18 +227,12 @@ fun EffectControlsPanel(
                                 fontSize = 9.5.sp,
                                 fontFamily = FontFamily.Monospace
                             )
-                            CompactSlider(
-                                "Clip Gain",
-                                formatDb(selectedClip.gainDb),
-                                selectedClip.gainDb,
-                                -24f..18f,
-                                palette
-                            ) { g -> onUpdateClip(selectedClip.id) { it.copy(gainDb = g) } }
-
+                            CompactSlider("Clip Gain", formatDb(selectedClip.gainDb), selectedClip.gainDb, -24f..18f, palette) { g ->
+                                onUpdateClip(selectedClip.id) { it.copy(gainDb = g) }
+                            }
                             val maxFadeMs = ((selectedClip.durationFrames / sr) * 500.0).toFloat().coerceAtLeast(50f)
                             val fadeInMs = (selectedClip.fadeInFrames / sr * 1000.0).toFloat()
                             val fadeOutMs = (selectedClip.fadeOutFrames / sr * 1000.0).toFloat()
-
                             CompactSlider("Fade In", "${fadeInMs.roundToInt()} ms", fadeInMs, 0f..maxFadeMs.coerceAtMost(3000f), palette) { ms ->
                                 onUpdateClip(selectedClip.id) { it.copy(fadeInFrames = (ms / 1000.0 * sr).roundToInt()) }
                             }
@@ -146,8 +241,7 @@ fun EffectControlsPanel(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 FadeCurve.entries.forEach { curve ->
-                                    val active = selectedClip.fadeCurve == curve
-                                    SmallChip(curve.label, active, palette, Modifier.weight(1f)) {
+                                    SmallChip(curve.label, selectedClip.fadeCurve == curve, palette, Modifier.weight(1f)) {
                                         onUpdateClip(selectedClip.id) { it.copy(fadeCurve = curve) }
                                     }
                                 }
@@ -181,31 +275,21 @@ fun EffectControlsPanel(
                                 }
                             }
                             Spacer(Modifier.height(2.dp))
-                            CompactSlider(
-                                "Noise Gate",
-                                if (s.gateThresholdDb <= -59f) "Off" else "%.0f dB".format(s.gateThresholdDb),
-                                s.gateThresholdDb, -60f..-15f, palette
-                            ) { v -> onUpdateTrackSettings(selectedTrack.id) { it.copy(gateThresholdDb = v, presetName = "Custom") } }
-                            CompactSlider(
-                                "De-Esser (6.8k)",
-                                "${(s.deEsserAmount * 100).roundToInt()}%",
-                                s.deEsserAmount, 0f..1f, palette
-                            ) { v -> onUpdateTrackSettings(selectedTrack.id) { it.copy(deEsserAmount = v, presetName = "Custom") } }
-                            CompactSlider(
-                                "HPF Clean-up",
-                                if (s.hpfHz < 18f) "Off" else "${s.hpfHz.roundToInt()} Hz",
-                                s.hpfHz, 0f..260f, palette
-                            ) { v -> onUpdateTrackSettings(selectedTrack.id) { it.copy(hpfHz = v, presetName = "Custom") } }
-                            CompactSlider(
-                                "Compressor",
-                                "${(s.compAmount * 100).roundToInt()}%",
-                                s.compAmount, 0f..1f, palette
-                            ) { v -> onUpdateTrackSettings(selectedTrack.id) { it.copy(compAmount = v, presetName = "Custom") } }
-                            CompactSlider(
-                                "Reverb Send",
-                                "${(s.reverbSend * 100).roundToInt()}%",
-                                s.reverbSend, 0f..1f, palette
-                            ) { v -> onUpdateTrackSettings(selectedTrack.id) { it.copy(reverbSend = v, presetName = "Custom") } }
+                            CompactSlider("Noise Gate", if (s.gateThresholdDb <= -59f) "Off" else "%.0f dB".format(s.gateThresholdDb), s.gateThresholdDb, -60f..-15f, palette) { v ->
+                                onUpdateTrackSettings(selectedTrack.id) { it.copy(gateThresholdDb = v, presetName = "Custom") }
+                            }
+                            CompactSlider("De-Esser (6.8k)", "${(s.deEsserAmount * 100).roundToInt()}%", s.deEsserAmount, 0f..1f, palette) { v ->
+                                onUpdateTrackSettings(selectedTrack.id) { it.copy(deEsserAmount = v, presetName = "Custom") }
+                            }
+                            CompactSlider("HPF Clean-up", if (s.hpfHz < 18f) "Off" else "${s.hpfHz.roundToInt()} Hz", s.hpfHz, 0f..260f, palette) { v ->
+                                onUpdateTrackSettings(selectedTrack.id) { it.copy(hpfHz = v, presetName = "Custom") }
+                            }
+                            CompactSlider("Compressor", "${(s.compAmount * 100).roundToInt()}%", s.compAmount, 0f..1f, palette) { v ->
+                                onUpdateTrackSettings(selectedTrack.id) { it.copy(compAmount = v, presetName = "Custom") }
+                            }
+                            CompactSlider("Reverb Send", "${(s.reverbSend * 100).roundToInt()}%", s.reverbSend, 0f..1f, palette) { v ->
+                                onUpdateTrackSettings(selectedTrack.id) { it.copy(reverbSend = v, presetName = "Custom") }
+                            }
                             Spacer(Modifier.height(2.dp))
                             Text("Quick Presets", color = palette.textMuted, fontSize = 9.5.sp)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -239,37 +323,22 @@ fun EffectControlsPanel(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                             Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(palette.accent)
-                                    .clickable(onClick = onApplyDucking)
-                                    .padding(vertical = 7.dp),
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).background(palette.accent).clickable(onClick = onApplyDucking).padding(vertical = 7.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("Apply Auto-Duck", color = palette.accentInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(palette.bg)
-                                    .border(1.dp, palette.lineStrong, RoundedCornerShape(6.dp))
-                                    .clickable(onClick = onClearDucking)
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(palette.bg).border(1.dp, palette.lineStrong, RoundedCornerShape(6.dp)).clickable(onClick = onClearDucking).padding(horizontal = 10.dp, vertical = 7.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("Clear", color = palette.textDim, fontSize = 11.sp)
                             }
                         }
                     }
-
                     if (selectedTrack != null) {
                         InspectorCard(palette, "Track Ducking Opt-In") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(selectedTrack.name, color = palette.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 SmallChip(if (selectedTrack.settings.duckingEnabled) "Duck ON" else "Duck OFF", selectedTrack.settings.duckingEnabled, palette) {
                                     onUpdateTrackSettings(selectedTrack.id) { it.copy(duckingEnabled = !it.duckingEnabled) }
@@ -281,14 +350,8 @@ fun EffectControlsPanel(
             }
         }
 
-        // Compact live loudness readout footer
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(7.dp))
-                .background(palette.bg)
-                .border(1.dp, palette.line, RoundedCornerShape(7.dp))
-                .padding(8.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(palette.bg).border(1.dp, palette.line, RoundedCornerShape(7.dp)).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -301,11 +364,7 @@ fun EffectControlsPanel(
                 }
                 MiniStat("dBTP", if (meters.truePeakDbtp <= -90f) "—" else "%.1f".format(meters.truePeakDbtp), tpColor, palette)
             }
-            Row(
-                modifier = Modifier.fillMaxWidth().height(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(modifier = Modifier.fillMaxWidth().height(12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val lv = ((meters.masterPeakL + meters.masterPeakR) * 0.5f).coerceIn(0f, 1f)
                 Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(palette.surfaceRaised)) {
                     Box(Modifier.fillMaxWidth(lv).height(6.dp).clip(RoundedCornerShape(3.dp)).background(if (lv > 0.92f) palette.danger else palette.ok))
@@ -319,12 +378,7 @@ fun EffectControlsPanel(
 @Composable
 private fun InspectorCard(palette: MixerPalette, title: String, content: @Composable () -> Unit) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(palette.surfaceRaised)
-            .border(1.dp, palette.line, RoundedCornerShape(8.dp))
-            .padding(9.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(palette.surfaceRaised).border(1.dp, palette.line, RoundedCornerShape(8.dp)).padding(9.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(title, color = palette.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

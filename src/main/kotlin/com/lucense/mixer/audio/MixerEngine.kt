@@ -80,6 +80,8 @@ data class MixerUiState(
     val selectedTrackId: String? = null,
     val selectedClipId: String? = null,
     val workspace: WorkspaceMode = WorkspaceMode.TIMELINE,
+    val activePage: AppPage = AppPage.HOME,
+    val proMode: Boolean = false,
     val activeTool: TimelineTool = TimelineTool.SELECT,
     val snapEnabled: Boolean = true,
     val zoomPxPerSec: Float = 72f,
@@ -181,7 +183,28 @@ class MixerEngine : AutoCloseable {
     }
 
     fun setStatus(msg: String) = updateState { it.copy(statusMessage = msg) }
-    fun setWorkspace(mode: WorkspaceMode) = updateState { it.copy(workspace = mode) }
+    fun setWorkspace(mode: WorkspaceMode) = updateState {
+        it.copy(
+            workspace = mode,
+            activePage = if (mode == WorkspaceMode.TIMELINE) AppPage.VOICE else AppPage.MIXER
+        )
+    }
+    fun setPage(page: AppPage) = updateState {
+        it.copy(
+            activePage = page,
+            workspace = when (page) {
+                AppPage.VOICE, AppPage.SFX -> WorkspaceMode.TIMELINE
+                AppPage.MIXER, AppPage.MASTER -> WorkspaceMode.MIXER
+                else -> it.workspace
+            }
+        )
+    }
+    fun setProMode(enabled: Boolean) = updateState {
+        it.copy(
+            proMode = enabled,
+            statusMessage = if (enabled) "Professional Mode ON — full studio controls unlocked." else "Easy Mode ON — clean, guided controls."
+        )
+    }
     fun setTool(tool: TimelineTool) = updateState {
         it.copy(activeTool = tool, statusMessage = "${tool.label} tool (${tool.shortcut}) active.")
     }
@@ -251,6 +274,7 @@ class MixerEngine : AutoCloseable {
                 selectedTrackId = tracks.firstOrNull()?.id,
                 selectedClipId = tracks.firstOrNull()?.clips?.firstOrNull()?.id,
                 workspace = WorkspaceMode.MIXER,
+                activePage = AppPage.MIXER,
                 canUndo = false,
                 canRedo = false,
                 positionFrames = 0,
@@ -277,6 +301,7 @@ class MixerEngine : AutoCloseable {
                 selectedTrackId = bundle.tracks.firstOrNull()?.id,
                 selectedClipId = bundle.tracks.firstOrNull()?.clips?.firstOrNull()?.id,
                 workspace = WorkspaceMode.TIMELINE,
+                activePage = AppPage.VOICE,
                 zoomPxPerSec = 68f,
                 canUndo = false,
                 canRedo = false,

@@ -123,24 +123,31 @@ fun VoiceTimelineWorkspace(
     onRemoveMarker: (String) -> Unit,
     onUpdateDucking: ((com.lucense.mixer.dsp.DuckingConfig) -> com.lucense.mixer.dsp.DuckingConfig) -> Unit,
     onApplyDucking: () -> Unit,
-    onClearDucking: () -> Unit
+    onClearDucking: () -> Unit,
+    onOpenSfxBrowser: () -> Unit = {}
 ) {
+    var showProBin by remember { mutableStateOf(state.proMode) }
     Row(modifier = Modifier.fillMaxSize().background(palette.bg)) {
-        // Left: Media & SFX Bin
-        SfxBinPanel(
-            state = state,
-            palette = palette,
-            onImportFiles = onAddTracks,
-            onPreviewSfx = onPreviewSfx,
-            onStitchSfx = onStitchSfx,
-            onInsertSource = onInsertSource
-        )
+        // Left: Media & SFX Bin (only shown inline in Pro Mode; Easy Mode uses sidebar Sound FX page)
+        if (state.proMode && showProBin) {
+            SfxBinPanel(
+                state = state,
+                palette = palette,
+                onImportFiles = onAddTracks,
+                onPreviewSfx = onPreviewSfx,
+                onStitchSfx = onStitchSfx,
+                onInsertSource = onInsertSource
+            )
+        }
 
         // Center: Premiere-style Timeline & Tool Strip
         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
             TimelineToolStrip(
                 state = state,
                 palette = palette,
+                showProBin = showProBin,
+                onToggleProBin = { showProBin = !showProBin },
+                onOpenSfxBrowser = onOpenSfxBrowser,
                 onSetTool = onSetTool,
                 onSplitAtPlayhead = onSplitAtPlayhead,
                 onDuplicateClip = onDuplicateClip,
@@ -204,6 +211,9 @@ fun VoiceTimelineWorkspace(
 private fun TimelineToolStrip(
     state: MixerUiState,
     palette: MixerPalette,
+    showProBin: Boolean,
+    onToggleProBin: () -> Unit,
+    onOpenSfxBrowser: () -> Unit,
     onSetTool: (TimelineTool) -> Unit,
     onSplitAtPlayhead: () -> Unit,
     onDuplicateClip: () -> Unit,
@@ -227,47 +237,59 @@ private fun TimelineToolStrip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        ToolChip(Icons.Rounded.NearMe, "Select (V)", state.activeTool == TimelineTool.SELECT, palette) {
+        if (state.proMode) {
+            ToolChip(null, if (showProBin) "Hide Bin" else "SFX Bin", showProBin, palette, onClick = onToggleProBin)
+        }
+        ToolChip(Icons.Rounded.NearMe, if (state.proMode) "Select (V)" else "Select", state.activeTool == TimelineTool.SELECT, palette) {
             onSetTool(TimelineTool.SELECT)
         }
-        ToolChip(Icons.Rounded.ContentCut, "Razor (C)", state.activeTool == TimelineTool.RAZOR, palette) {
+        ToolChip(Icons.Rounded.ContentCut, if (state.proMode) "Razor (C)" else "Cut", state.activeTool == TimelineTool.RAZOR, palette) {
             onSetTool(TimelineTool.RAZOR)
         }
 
         Spacer(Modifier.width(4.dp))
         ToolChip(Icons.Rounded.ContentCut, "Split", false, palette, enabled = state.tracks.isNotEmpty(), onClick = onSplitAtPlayhead)
-        ToolChip(Icons.Rounded.ContentCopy, "Dup", false, palette, enabled = state.selectedClipId != null, onClick = onDuplicateClip)
+        if (state.proMode) {
+            ToolChip(Icons.Rounded.ContentCopy, "Dup", false, palette, enabled = state.selectedClipId != null, onClick = onDuplicateClip)
+        }
         ToolChip(Icons.Rounded.Delete, "Del", false, palette, enabled = state.selectedClipId != null) { onDeleteClip(false) }
 
-        Spacer(Modifier.width(4.dp))
-        ToolChip(null, if (state.snapEnabled) "Snap ON" else "Snap", state.snapEnabled, palette, onClick = onToggleSnap)
-        ToolChip(Icons.Rounded.BookmarkAdd, "Marker", false, palette, enabled = state.tracks.isNotEmpty(), onClick = onAddMarker)
+        if (!state.proMode) {
+            Spacer(Modifier.width(4.dp))
+            ToolChip(Icons.Rounded.Add, "Sound FX", false, palette, onClick = onOpenSfxBrowser)
+        } else {
+            Spacer(Modifier.width(4.dp))
+            ToolChip(null, if (state.snapEnabled) "Snap ON" else "Snap", state.snapEnabled, palette, onClick = onToggleSnap)
+            ToolChip(Icons.Rounded.BookmarkAdd, "Marker", false, palette, enabled = state.tracks.isNotEmpty(), onClick = onAddMarker)
 
-        Box {
-            ToolChip(Icons.Rounded.Add, "Lane", false, palette) { showAddLane = true }
-            DropdownMenu(expanded = showAddLane, onDismissRequest = { showAddLane = false }) {
-                listOf(
-                    "Voice Lane" to TrackRole.VOCALS,
-                    "SFX Lane" to TrackRole.SFX,
-                    "Ambience / Noise" to TrackRole.NOISE,
-                    "Music Bed" to TrackRole.BEAT
-                ).forEach { (label, role) ->
-                    DropdownMenuItem(
-                        text = {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(Modifier.size(8.dp).clip(CircleShape).background(Color(role.colorHex)))
-                                Text(label, fontSize = 12.sp)
-                            }
-                        },
-                        onClick = { onAddLane(label, role); showAddLane = false }
-                    )
+            Box {
+                ToolChip(Icons.Rounded.Add, "Lane", false, palette) { showAddLane = true }
+                DropdownMenu(expanded = showAddLane, onDismissRequest = { showAddLane = false }) {
+                    listOf(
+                        "Voice Lane" to TrackRole.VOCALS,
+                        "SFX Lane" to TrackRole.SFX,
+                        "Ambience / Noise" to TrackRole.NOISE,
+                        "Music Bed" to TrackRole.BEAT
+                    ).forEach { (label, role) ->
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Box(Modifier.size(8.dp).clip(CircleShape).background(Color(role.colorHex)))
+                                    Text(label, fontSize = 12.sp)
+                                }
+                            },
+                            onClick = { onAddLane(label, role); showAddLane = false }
+                        )
+                    }
                 }
             }
         }
 
         Spacer(Modifier.weight(1f))
 
-        Text("${state.zoomPxPerSec.roundToInt()} px/s", color = palette.textMuted, fontSize = 9.5.sp, fontFamily = FontFamily.Monospace)
+        if (state.proMode) {
+            Text("${state.zoomPxPerSec.roundToInt()} px/s", color = palette.textMuted, fontSize = 9.5.sp, fontFamily = FontFamily.Monospace)
+        }
         SmallIconBtn(Icons.Rounded.ZoomOut, "Zoom Out (-)", palette, onClick = onZoomOut)
         SmallIconBtn(Icons.Rounded.ZoomIn, "Zoom In (+)", palette, onClick = onZoomIn)
         SmallIconBtn(Icons.Rounded.FitScreen, "Fit Timeline", palette, onClick = onZoomFit)

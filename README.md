@@ -13,7 +13,10 @@
 
 ---
 
-## What's New in `v0.2.0-alpha.1`
+## What's New in `v0.3.0-alpha.1`
+- **Lucense-Style Sidebar & Bottom Transport Bar** — Mirrors Lucense Desktop's left navigation rail (`Home`, `Voice & Cuts`, `Sound FX`, `Mixer`, `Master`, `Export`, **"Your tracks"** quick list, and `Settings` footer; auto-collapses to compact icons below `1100px`) with a fixed bottom playback bar, subtle radial accent glow, and smooth page transitions.
+- **Easy Mode by Default + Professional Mode Toggle in Settings** — Out of the box, Lucense Mixer stays uncluttered with plain-English macro sliders (*Warmth*, *Clarity*, *Punch*, *Space*, *Loudness*, *Brightness*, *Warmth & Polish*), big preset cards, and 1-click *Fix My Mix*, *Auto-Balance*, *Auto-Master*, *Voice Cleanup*, and *Duck Music Under Voice*. Flip **Professional Mode** ON in **Settings → General** (persisted) to unlock full parametric EQ bands, Noise Gate dB, De-Esser %, HPF Hz, compressor GR, Stereo Imager / Mono Bass `<120 Hz`, Brickwall Limiter Drive & True-Peak Ceiling, live BS.1770-4 LUFS & 48-band FFT spectrum, track locks, markers, and ripple delete.
+- **Dedicated Pages** — Spacious **`Home`**, **`Voice & Cuts`** (Premiere-style timeline), **`Sound FX`** (searchable 16-sound library + custom media), **`Mixer`**, **`Master`**, **`Export`**, and tabbed **`Settings`** (with live visual theme swatches for all 12 Lucense palettes).
 - **Premiere-Style Voice & FX Timeline** — Switch smoothly between **`Voice & Timeline`** and **`Mix & Master`** workspaces. Exact integer sample-frame editing with **Select (`V`)**, **Razor (`C`)**, **Split at Playhead (`Ctrl+K`)**, **Magnetic Snap (`S`)**, **Duplicate (`Ctrl+D`)**, **Ripple Delete (`Shift+Del`)**, **Named Markers (`M`)**, **Track Locks**, non-destructive edge trimming, fade-in/out handles, and **60-step Undo/Redo (`Ctrl+Z`/`Ctrl+Y`)**.
 - **Built-in Procedural SFX & Ambient Noise Bin (16 sounds)** — Preview and 1-click stitch directly at the playhead with zero downloads:
   - *Transitions:* Cinematic Whoosh, Reverse Riser, Tape Stop, Glitch Zap, Sub Impact Boom, Broadcast Chime

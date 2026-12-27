@@ -303,4 +303,22 @@ class TimelineAndVoiceTest {
             tmpDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `engine defaults to easy mode on home page and toggles pro mode cleanly`() {
+        com.lucense.mixer.audio.MixerEngine().use { engine ->
+            assertEquals(com.lucense.mixer.audio.AppPage.HOME, engine.state.value.activePage)
+            assertEquals(false, engine.state.value.proMode)
+
+            engine.setProMode(true)
+            assertEquals(true, engine.state.value.proMode)
+
+            engine.setPage(com.lucense.mixer.audio.AppPage.SFX)
+            assertEquals(com.lucense.mixer.audio.AppPage.SFX, engine.state.value.activePage)
+
+            engine.loadVoiceDemoSession()
+            assertEquals(com.lucense.mixer.audio.AppPage.VOICE, engine.state.value.activePage)
+            assertEquals(4, engine.state.value.tracks.size)
+        }
+    }
 }
